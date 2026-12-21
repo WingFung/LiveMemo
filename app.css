@@ -2843,3 +2843,42 @@ a#download {
   width: 100%;
   min-height: 38px;
 }
+
+dialog .choices:empty:has(+ .poster-actions) {
+  display: none;
+}
+.poster-actions {
+  margin: 14px 0;
+}
+.poster-actions button {
+  margin: 0;
+  font-size: 0.94rem;
+  gap: 6px;
+  padding-inline: 4px;
+}
+.poster-actions [aria-expanded='true'] {
+  background: var(--tint);
+  color: var(--theme-ink);
+}
+#posterSearch {
+  border-top: 1px solid var(--line);
+}
+#posterSearch input {
+  padding-inline: 12px;
+}
+#posterSearch a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+#posterSearch a:not([href]) {
+  opacity: 0.45;
+}
+#posterSearch .notice {
+  margin: 12px 0;
+}

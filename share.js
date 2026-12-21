@@ -176,12 +176,13 @@ function singlePicker(s, layout) {
       )
       .join('')}</div>
     <input id="addPoster" type="file" accept="image/*" style="display:none">
-    ${btn('localPhoto', ic('ImagePlus', 18) + '从相册选择', 'primary')}
+    ${posterActions('localPhoto')}
     <p class="notice">${s.art ? '新图会存入这场演出的海报图库。选图仅用于本次分享，原海报保持不变。' : '所选图片会保存为这场演出的海报。'}图片仅保存在本机。</p>`,
   )
   modal.querySelectorAll('[data-a^="localArt:"]').forEach((el, i) => {
     el.onclick = () => use(keys[i])
   })
+  setupPosterSearch(s.artist, s.picks ? '' : s.title)
   const input = $('#addPoster')
   const add = modal.querySelector('[data-a=localPhoto]')
   add.onclick = () => input.click()
