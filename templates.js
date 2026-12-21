@@ -28,7 +28,9 @@ function posterStyle(layout, raw = db.options.typography?.[layout]) {
         }
       : {}),
     palette:
-      layout !== 'wall' && typeof raw?.palette === 'string' && Object.hasOwn(colorSets, raw.palette)
+      !['wall', 'tickets', 'journal'].includes(layout) &&
+      typeof raw?.palette === 'string' &&
+      Object.hasOwn(colorSets, raw.palette)
         ? raw.palette
         : 'original',
   }
@@ -468,9 +470,8 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       ? Math.max(119 * unit * zoom, Math.min(156 * unit, 930 / rows))
       : Math.min(168, Math.max(95 * zoom, 878 / rows))
     size(top + step * rows + 146)
-    rect(0, 0, W, H, '#f8f2df')
-    const black = darkText || '#172329',
-      red = darkAccent || '#d9371c'
+    const { bg, ink: black, muted, spot: red } = sheetColors('journal', style)
+    rect(0, 0, W, H, bg)
     label(title, 58, 78, 34, 705, black)
     label('LIVE INDEX', 1022, 78, 26, 256, red, 'right')
     line(58, 106, 1022, 106, black, 4)
@@ -491,7 +492,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       label(opts.noDate ? 'NO.' : 'DATE', 58, 391, 22, 150, red)
       label('ARTIST   /   SHOW', opts.noDate ? 134 : 254, 391, 22, 525, red)
       if (!opts.noCity || opts.showVenue) label('LOCATION', 1022, 391, 22, 215, red, 'right')
-      program(top, step, black, darkText || '#48514e', red)
+      program(top, step, black, muted, red)
     } else {
       const gap = 36,
         w = (964 - (cols - 1) * gap) / cols
@@ -504,7 +505,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         label(date(s) || pad(i + 1), x, y + step * 0.246, 23 * unit, dateWidth, red)
         text(place(s), x + w, y + step * 0.246, 22 * unit, w - dateWidth - 9, black, 'right')
         text(name(s), x, y + step * (subtitle(s) ? 0.595 : 0.71), 33 * unit, w, black, 'left', 'bold')
-        text(subtitle(s), x, y + step * 0.872, 24 * unit, w, darkText || '#48514e', 'left', '500')
+        text(subtitle(s), x, y + step * 0.872, 24 * unit, w, muted, 'left', '500')
       })
     }
     footer(black, red)
@@ -520,10 +521,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const gap = cols === 1 ? 24 : cols === 2 ? 31 : 38
     const block = Math.max(minStep, Math.min(510, 1074 / (rows * ratio)))
     size(start + rows * block * ratio + 124)
-    const { ink, wash, onDark } = ticketInk(style, darkText || '#1a2130', lightText || '#fff6e9')
-    const ground = onDark ? '#efece5' : '#172438',
-      heading = onDark ? darkText || '#172438' : lightText || cream,
-      spot = onDark ? darkAccent || '#a84325' : lightAccent || '#ffb484'
+    const { bg: ground, ink: heading, spot } = sheetColors('tickets', style)
     rect(0, 0, W, H, ground)
     label('TICKET COLLECTION', 60, 77, 27, 670, spot)
     text(title, 53, 187, 86, 686, heading, 'left', 'bold')
@@ -535,7 +533,8 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       c.save()
       c.translate(58 + (i % cols) * (width + gutter) + shift, start + row * block * ratio)
       c.scale(ratio, ratio)
-      let color = style.stock
+      const { stock, ink, wash, spot: highlight } = ticketInk(style, i)
+      let color = stock
       if (style.finish === 'blend') {
         color = c.createLinearGradient(0, 0, 964, h)
         color.addColorStop(0, style.stock)
@@ -557,7 +556,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       const detail = s.picks?.length ? s.picks.join('  ✦  ') : alias ? '' : sub(s)
       const main = alias || s.artist
       const small = cols > 1 ? Math.min(h * 0.133, 42) : h > 330 ? 28 : 21
-      label('LIVE / ' + pad(i + 1), 44, h * 0.192, small, 252, ink)
+      label('LIVE / ' + pad(i + 1), 44, h * 0.192, small, 252, highlight)
       text(place(s), 700, h * 0.192, small, 388, ink, 'right')
       text(main, 40, h * (detail ? 0.554 : 0.65), Math.min(98, h * 0.286), 660, ink, 'left', 'bold')
       text(detail, 43, h * 0.843, Math.min(54, h * 0.173), 660, ink, 'left', '500')
@@ -569,12 +568,12 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         h * 0.595,
         Math.min(h * 0.265, 72),
         184,
-        ink,
+        highlight,
         'center',
         'bold',
       )
       if (slot) text(slot, 852, h * 0.843, Math.min(38, h * 0.14), 170, ink, 'center')
-      else star(852, h * 0.8, Math.min(43, h * 0.1), ink)
+      else star(852, h * 0.8, Math.min(43, h * 0.1), highlight)
       c.restore()
     })
     grain(0.065)

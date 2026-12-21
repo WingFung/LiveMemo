@@ -9,6 +9,16 @@ const esc = (v) =>
   )
 const ic = (n, w = 21) =>
   `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]}</svg>`
+// Compact inline artwork for the template picker and application settings.
+Object.assign(icons, {
+  PosterWall:
+    '<rect x="3" y="2.5" width="7.2" height="10.8" rx="1.6"/><rect x="13.8" y="10.7" width="7.2" height="10.8" rx="1.6"/><rect x="3" y="16.6" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/><rect x="13.8" y="2.5" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/>',
+  Stub: '<g transform="rotate(-12 12 12)"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v3a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5v-3A1.5 1.5 0 0 1 4 5Z"/><path d="M15.5 5.5V7m0 4v2m0 4v1.5M8 10h4m-4 4h2"/></g>',
+  Timeline:
+    '<path d="M6 7.5v9M12 5h9M12 12h6M12 19h9"/><circle cx="6" cy="5" r="2.4"/><circle cx="6" cy="19" r="2.4"/>',
+  Palette:
+    '<path d="M12 2a10 10 0 0 0 0 20h1a2 2 0 0 0 1.4-3.4 2.1 2.1 0 0 1 1.5-3.6H18c2.4 0 4-1.6 4-4 0-5-4.7-9-10-9Z"/><path stroke-width="3" d="M7 13h0m1.5-5h0M13 6.5h0m4.5 3h0"/>',
+})
 const btn = (a, t, c = '', attrs = '') =>
   `<button type="button" data-a="${esc(a)}" class="${c}" ${attrs}>${t}</button>`
 const icon = (a, k, t) => btn(a, ic(k, 22), 'icon', `aria-label="${t}"`)
@@ -133,7 +143,44 @@ onpopstate = (e) => {
   view = e.state || { page: 'home' }
   render()
 }
+const themes = {
+  pine: ['青松', '#49bf90', '#126747', '#102d24'],
+  orange: ['橙色', '#e74622', '#b32d12', '#250c04'],
+  blue: ['海蓝', '#3772d6', '#2258aa', '#ffffff'],
+  violet: ['藤紫', '#795cca', '#6142a6', '#ffffff'],
+  rose: ['玫瑰', '#c74471', '#a52957', '#ffffff'],
+  slate: ['石墨', '#474f60', '#393f50', '#ffffff'],
+}
+function currentTheme() {
+  const key = db.options.theme
+  return typeof key === 'string' && Object.hasOwn(themes, key) ? key : 'pine'
+}
+function applyTheme() {
+  const [, accent, ink, on] = themes[currentTheme()]
+  const css = document.documentElement.style
+  css.setProperty('--theme', accent)
+  css.setProperty('--theme-ink', ink)
+  css.setProperty('--on-theme', on)
+}
+function themeSheet() {
+  const current = currentTheme()
+  sheet(
+    '主题色',
+    `<div class="theme-grid">${Object.entries(themes)
+      .map(([key, [name, hue, , on]]) =>
+        btn(
+          'theme:' + key,
+          `<i style="background:${hue};color:${on}">${key === current ? ic('Check', 21) : ''}</i>${name}`,
+          '',
+          `aria-pressed="${key === current}"`,
+        ),
+      )
+      .join('')}</div>
+    <p class="notice">默认使用青松。主题色仅用于应用界面，分享图配色由各模板的风格决定。</p>`,
+  )
+}
 function render() {
+  applyTheme()
   if (view.year) db.year = view.year
   if (view.page !== 'restorePage' && incoming && !working) discardIncoming()
   let p = view.page,
@@ -217,7 +264,7 @@ function filtered(f) {
   )
 }
 function welcome() {
-  return `<header><div class="brand"><img src="logo.svg" alt="">LiveMemo</div>
+  return `<header><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div>
     <button class="yearpick" data-a="years" aria-label="选择年份"><i>${db.year}</i>${ic('ChevronDown', 16)}</button></header>
     <div class="welcome">
       <section class="stats">
@@ -243,7 +290,7 @@ function home() {
     'home-share',
     arr.some(inTour) ? '' : 'disabled',
   )
-  return `<header class="home-head"><div class="brand"><img src="logo.svg" alt="">LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', '搜索')}${icon('filter', 'SlidersHorizontal', '筛选')}</div></header>
+  return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', '搜索')}${icon('filter', 'SlidersHorizontal', '筛选')}</div></header>
  <div class="hero"><button data-a="years" class="yearpick" aria-label="选择年份"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small>${arr.length} 场演出 &nbsp;·&nbsp; ${unique(arr.map((s) => s.city)).length} 座城市</small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="双列海报"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="紧凑总览"')}</div></div>
  ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
  <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
@@ -425,10 +472,10 @@ function me() {
   const count = yearItems().length
   return (
     head('我的') +
-    `<div class="flex profile"><div class="avatar">${esc([...db.name][0] || '我')}</div><div><h1>${esc(db.name)}</h1><small>${db.year}　 /　 ${count} 场演出</small></div></div>
+    `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.9.1')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.10')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -794,9 +841,11 @@ document.addEventListener('submit', async (e) => {
   if (busy) return
   if (e.target.id === 'editor') await saveEdit(e.target)
   if (e.target.id === 'signature') {
-    db.name = $('#signature input').value.trim() || '我'
+    const username = $('#signature input').value.trim()
+    if (!username) return toast('请输入用户名')
+    db.name = username
     modal.close()
-    await save('修改署名')
+    await save('修改用户名')
     render()
   }
   if (e.target.id === 'labels') await saveLabels(e.target)
@@ -938,16 +987,6 @@ document.addEventListener('click', async (e) => {
     case 'labels':
       if (view.page === 'share')
         go('labels', { layout: currentLayout(shareList()), ids: shareList().map((s) => s.id) })
-      else
-        sheet(
-          '选择要编辑的模板',
-          Object.entries(styles)
-            .map(([k, [title]]) => row('editAliases:' + k, 'Pencil', title))
-            .join(''),
-        )
-      break
-    case 'editAliases':
-      if (Object.hasOwn(styles, v)) go('labels', { layout: v })
       break
     case 'single':
       go('share', { ids: [v] })
@@ -959,9 +998,7 @@ document.addEventListener('click', async (e) => {
           .map((s) => s.id)
         go('share', { ids })
       } else {
-        const past =
-          view.past ?? (!!db.options.attended && yearItems().some((s) => statusOf(s) === '已参加'))
-        go('share', { past })
+        go('share', { past: !!view.past })
       }
       break
     }
@@ -1073,11 +1110,25 @@ document.addEventListener('click', async (e) => {
       }
       break
     }
+    case 'themes':
+      themeSheet()
+      break
+    case 'theme':
+      if (Object.hasOwn(themes, v)) {
+        modal.close()
+        if (v === currentTheme()) break
+        db.options.theme = v
+        view.y = scrollY
+        await save('修改应用主题色')
+        render()
+      }
+      break
     case 'name':
       sheet(
-        '个人署名',
-        `<form id="signature"><input required maxlength="18" value="${esc(db.name)}"><button class="primary">保存署名</button></form>`,
+        '修改用户名',
+        `<form id="signature"><input aria-label="用户名" required maxlength="18" value="${esc(db.name)}"><p class="notice">用户名也会作为分享图的署名。已导出的图片保持不变。</p><button class="primary">保存用户名</button></form>`,
       )
+      $('#signature input').select()
       break
     case 'reload':
       location.reload()

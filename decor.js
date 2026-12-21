@@ -46,35 +46,49 @@ const wallBars = {
   mint: ['薄荷', '#bce8d6', '#153b36', '#116459'],
   honey: ['蜂蜜', '#ffce74', '#382417', '#904415'],
 }
-const decorLabels = { wall: '风格', tickets: '票色', journal: '贴图' }
+const ticketFinishes = { blend: '统一渐变', flat: '统一纯色', cycle: '四色轮换' }
+const defaultCycle = ['#ffddac', '#bde4d9', '#c7d8ff', '#ffd0d9']
+const sheetGrounds = [
+  ['深黑', '#101013'],
+  ['藏蓝', '#172438'],
+  ['松绿', '#1f4741'],
+  ['雾蓝', '#dbe6ef'],
+  ['米白', '#f8f2df'],
+  ['纯白', '#ffffff'],
+]
 function decoration(layout, raw) {
   const pick = (options, value, fallback) =>
     typeof value === 'string' && Object.hasOwn(options, value) ? value : fallback
   const hex = (v, fallback) => (typeof v === 'string' && /^#[\da-f]{6}$/i.test(v) ? v : fallback)
+  const colors = {
+    ground: hex(raw?.ground, layout === 'wall' ? wallGrounds[0][1] : 'auto').toLowerCase(),
+    accent: hex(
+      raw?.accent,
+      typeof raw?.palette === 'string' && Object.hasOwn(oldAccents, raw.palette)
+        ? oldAccents[raw.palette]
+        : 'auto',
+    ).toLowerCase(),
+  }
   if (layout === 'wall')
     return {
+      ...colors,
       look: pick(wallLooks, raw?.look, 'classic'),
-      ground: hex(raw?.ground, wallGrounds[0][1]).toLowerCase(),
       content: pick(wallContent, raw?.content, raw?.bar === 'none' ? 'none' : 'stats'),
       bar: hex(raw?.bar, pick(wallBars, raw?.bar, 'theme')).toLowerCase(),
-      accent: hex(
-        raw?.accent,
-        typeof raw?.palette === 'string' && Object.hasOwn(oldAccents, raw.palette)
-          ? oldAccents[raw.palette]
-          : 'auto',
-      ).toLowerCase(),
     }
   if (layout === 'tickets')
     return {
+      ...colors,
       stock: hex(raw?.stock, ticketSwatches[0][1]),
       end: hex(raw?.end, ticketSwatches[0][2]),
-      finish: raw?.finish === 'blend' ? 'blend' : 'flat',
+      finish: pick(ticketFinishes, raw?.finish, 'blend'),
+      cycle: defaultCycle.map((color, i) => hex(raw?.cycle?.[i], color).toLowerCase()),
     }
   if (layout === 'journal') {
     const stickerId =
       typeof raw?.stickerId === 'string' && storedMedia.has(raw.stickerId) ? raw.stickerId : ''
     const decal = pick(decals, raw?.decal, 'stamp')
-    return { decal: decal === 'own' && !stickerId ? 'none' : decal, stickerId }
+    return { ...colors, decal: decal === 'own' && !stickerId ? 'none' : decal, stickerId }
   }
   return {}
 }
@@ -159,9 +173,22 @@ function wallColors(style) {
     footerMark,
   }
 }
+// Use the same paper and ink values for the color picker, preview and export.
+function sheetColors(layout, style) {
+  const tickets = layout === 'tickets'
+  const darkStock = tickets && style.finish !== 'cycle' && ticketInk(style).onDark
+  const bg =
+    style.ground !== 'auto' ? style.ground : tickets ? (darkStock ? '#efece5' : '#172438') : '#f8f2df'
+  const ink = readableInk(bg, '#172329', '#fff4dc')
+  const muted = readableInk(bg, '#48514e', '#dddcd4')
+  const fallback = luminance(bg) < 0.179 ? '#ffb484' : tickets ? '#a84325' : '#d9371c'
+  const spot = accentOn(bg, style.accent === 'auto' ? fallback : style.accent)
+  return { bg, ink, muted, spot }
+}
 // Choose one text color across the ticket, keeping even very different gradient stops readable.
-function ticketInk(style, dark, light) {
-  const stops = style.finish === 'blend' ? [style.stock, style.end] : [style.stock]
+function ticketInk(style, i = 0) {
+  const stock = style.finish === 'cycle' ? style.cycle[i % style.cycle.length] : style.stock
+  const stops = style.finish === 'blend' ? [stock, style.end] : [stock]
   const levels = stops.map(luminance)
   if (stops.length === 2) {
     const [a, b] = stops.map(rgb)
@@ -179,11 +206,14 @@ function ticketInk(style, dark, light) {
     }
   }
   const contrast = (ink) => Math.min(...levels.map((l) => contrastRatio(l, luminance(ink))))
-  const candidates = [dark, light, '#000000', '#ffffff']
+  const candidates = ['#1a2130', '#fff6e9', '#000000', '#ffffff']
   const ink = candidates.find((v) => contrast(v) >= 4.5)
-  if (ink) return { ink, onDark: luminance(ink) > 0.5 }
+  if (ink) {
+    const spot = style.accent === 'auto' ? ink : accentOn(stock, style.accent)
+    return { stock, ink, spot: contrast(spot) >= 4.5 ? spot : ink, onDark: luminance(ink) > 0.5 }
+  }
   // A light wash keeps the middle of very high contrast gradients legible.
-  return { ink: '#101018', wash: '#ffffff94' }
+  return { stock, ink: '#101018', spot: '#101018', wash: '#ffffff94' }
 }
 
 function vector(c, d, fill, stroke, width = 3) {
@@ -255,7 +285,7 @@ function journalArt(c, kind, ink, spot, year) {
     box(-140, -66, 280, 132, 15, null, spot, 2)
     type('★   A D M I T   O N E   ★', 0, -34, 19, 227, spot)
     box(-139, -23, 278, 59, 1, spot)
-    type('ON TOUR', 0, 26, 54, 248, '#f8f2df')
+    type('ON TOUR', 0, 26, 54, 248, readableInk(spot, '#14151a', '#f8f2df'))
     type('L I V E    /    ' + year, 0, 57, 16, 198, spot)
   } else if (kind === 'bolt') {
     c.rotate(0.13)
@@ -299,6 +329,7 @@ function journalArt(c, kind, ink, spot, year) {
       c.restore()
     }
   } else if (kind === 'tape') {
+    ink = '#172329'
     c.rotate(0.135)
     box(-130, -78, 260, 159, 12, ink)
     box(-121, -70, 242, 119, 6, '#fff0ca')

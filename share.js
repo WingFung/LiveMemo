@@ -211,7 +211,7 @@ function currentLayout(shows) {
 function designName(layout, style) {
   if (layout === 'wall') return wallLooks[style.look]
   if (layout === 'journal') return decals[style.decal]
-  return style.finish === 'blend' ? '渐变' : '纯色'
+  return ticketFinishes[style.finish]
 }
 function wallContentHint(content) {
   if (content === 'none') return '画幅不变，底栏空间均分给每排海报'
@@ -230,7 +230,7 @@ function wallContentHint(content) {
     ...(db.options.noCity ? [] : [counts(shows, false).length + ' 座城市']),
   ].join('　·　')
 }
-function wallColorRow(key, label, value, current, reset, swatches) {
+function colorRow(key, label, value, current, reset, swatches) {
   const selected = value === reset
   const custom = !selected && !swatches.some(([, hex, id = hex]) => id === value)
   const preset = (id, name, hex) =>
@@ -265,16 +265,9 @@ function designPanel(layout, style) {
       .map(([id, [label, hex]]) => [label, hex, id])
     const classic = style.look === 'classic'
     const ground = classic
-      ? wallColorRow(
-          'ground',
-          '背景色',
-          style.ground,
-          style.ground,
-          wallGrounds[0][1],
-          wallGrounds.slice(1),
-        )
+      ? colorRow('ground', '背景色', style.ground, style.ground, wallGrounds[0][1], wallGrounds.slice(1))
       : ''
-    const accent = wallColorRow(
+    const accent = colorRow(
       'accent',
       '强调色',
       style.accent,
@@ -285,7 +278,7 @@ function designPanel(layout, style) {
     const footer =
       style.content === 'none'
         ? ''
-        : wallColorRow('bar', '底栏色', style.bar, colors.footerFill, 'theme', bars)
+        : colorRow('bar', '底栏色', style.bar, colors.footerFill, 'theme', bars)
     return `<div class="decisions walls" style="--ground:${style.ground};--contrast:${readableInk(style.ground, '#19191d', '#fff8ed')}">${Object.entries(
       wallLooks,
     )
@@ -302,6 +295,11 @@ function designPanel(layout, style) {
       ${footer}
     </section>`
   }
+  const { bg, spot } = sheetColors(layout, style)
+  const colors = `<div class="wall-colors">
+    ${colorRow('ground', '背景色', style.ground, bg, 'auto', sheetGrounds)}
+    ${colorRow('accent', '强调色', style.accent, style.accent === 'auto' ? spot : style.accent, 'auto', wallAccents)}
+  </div>`
   if (layout === 'tickets') {
     const blend = style.finish === 'blend'
     const swatches = ticketSwatches
@@ -316,12 +314,25 @@ function designPanel(layout, style) {
         ),
       )
       .join('')
-    const input = (key, title) =>
-      `<label class="choose-ink">${title}<i style="background:${style[key]}"></i><input type="color" value="${style[key]}" data-color="${key}" aria-label="${title}"></label>`
-    return `<div class="format-seg">${choice('finish', 'flat', '统一纯色')}${choice('finish', 'blend', '统一渐变')}</div>
-      <div class="ink-presets">${swatches}</div>
-      <div class="ink-mix">${input('stock', blend ? '起始色' : '自选票色')}${blend ? input('end', '结束色') : ''}</div>
-      <p class="design-hint">${ticketInk(style, colorSets[style.palette][1] || '#1a2130', colorSets[style.palette][3] || '#fff6e9').wash ? '为看清文字，已自动调浅票面' : '字色会根据票面明暗自动适配'}</p>`
+    const input = (key, title, color = style[key]) =>
+      `<label class="choose-ink"><i style="background:${color}"></i>${title}<input type="color" value="${color}" data-color="${key}" aria-label="${title}"></label>`
+    const cycle = style.finish === 'cycle'
+    const controls = cycle
+      ? `<div class="ink-mix four-inks">${style.cycle.map((color, i) => input('cycle' + i, '第' + (i + 1) + '色', color)).join('')}</div>`
+      : `<div class="ink-presets">${swatches}</div>
+      <div class="ink-mix">${input('stock', blend ? '起始色' : '自选票色')}${blend ? input('end', '结束色') : ''}</div>`
+    const hint = cycle
+      ? '点选每种颜色，按演出顺序循环使用'
+      : ticketInk(style).wash
+        ? '为看清文字，已自动调浅票面'
+        : '字色会根据票面明暗自动适配'
+    return `<div class="ticket-style">
+      <div class="format-seg" role="group" aria-label="票色">${Object.entries(ticketFinishes)
+        .map(([k, v]) => choice('finish', k, v))
+        .join('')}</div>
+      ${controls}
+      <p class="design-hint">${hint}</p>
+    </div>${colors}`
   }
   const src = mediaURL(style.stickerId)
   const options = Object.entries(decals)
@@ -342,7 +353,7 @@ function designPanel(layout, style) {
   return `<div class="decisions stickers">${options}</div>
     <div class="sticker-files">${src ? choice('decal', 'own', '<img src="' + src + '" alt="">我的贴图') + upload + btn('formatRemove', '移除', 'remove-sticker') : upload}</div>
     <input id="stickerFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden style="display:none">
-    <p class="design-hint">推荐透明 PNG，原比例放在年份右侧</p>`
+    <p class="design-hint">推荐透明 PNG，原比例放在年份右侧</p>${colors}`
 }
 function paintStamps() {
   for (const el of document.querySelectorAll('[data-stamp]')) {
@@ -359,7 +370,8 @@ function paintStamps() {
     } else {
       ctx.scale(0.46, 0.46)
       ctx.translate(-837, -225)
-      journalArt(ctx, el.dataset.stamp, '#172329', '#d9371c', String(db.year))
+      const { spot } = sheetColors('journal', view.format)
+      journalArt(ctx, el.dataset.stamp, '#172329', accentOn('#ededeb', spot), String(db.year))
     }
   }
 }
@@ -415,7 +427,7 @@ function typographyPanel(layout, shows, style) {
       ['code', '等宽'],
     ])}
     ${
-      layout === 'wall'
+      Object.hasOwn(styles, layout)
         ? ''
         : row(
             'palette',
@@ -443,10 +455,14 @@ async function formatAction(a, v) {
     if (view.format.decal === 'own') view.format.decal = 'none'
   } else if (a === 'formatChoice') {
     const [key, value] = v.split(':')
-    const patch =
-      key === 'swatch'
-        ? { stock: ticketSwatches[value][1], end: ticketSwatches[value][2] }
-        : { [key]: ['columns', 'size'].includes(key) ? Number(value) : value }
+    let patch
+    if (key === 'swatch') {
+      patch = { stock: ticketSwatches[value][1], end: ticketSwatches[value][2] }
+    } else if (/^cycle[0-3]$/.test(key)) {
+      const cycle = [...view.format.cycle]
+      cycle[Number(key.at(-1))] = value
+      patch = { cycle }
+    } else patch = { [key]: ['columns', 'size'].includes(key) ? Number(value) : value }
     const draft = posterStyle(layout, { ...view.format, ...patch })
     if (JSON.stringify(draft) === JSON.stringify(view.format)) return
     view.format = draft
@@ -508,7 +524,7 @@ function share() {
       ? btn('zoomWall', '正在排版…', 'wall-zoom-btn', 'id="sizeHint" disabled')
       : '<small id="sizeHint" aria-live="polite">正在排版…</small>'
   if (view.format) {
-    const editing = view.design ? decorLabels[layout] : '排版'
+    const editing = view.design ? '风格' : '排版'
     const info = view.design
       ? designName(layout, style)
       : plan.choices.length > 1
@@ -535,13 +551,15 @@ function share() {
       .map(([key, [name]]) =>
         btn(
           'layout:' + key,
-          `<i class="sample ${key}" aria-hidden="true">${picture && key !== 'type' ? `<img src="${picture}" alt="">` : ''}</i>${name}`,
+          one
+            ? `<i class="sample ${key}" aria-hidden="true">${picture && key !== 'type' ? `<img src="${picture}" alt="">` : ''}</i>${name}`
+            : ic({ wall: 'PosterWall', tickets: 'Stub', journal: 'Timeline' }[key], 22) + name,
           key === layout ? 'chosen' : '',
           'aria-pressed="' + (key === layout) + '"',
         ),
       )
       .join('')}</div>
-    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>${decorLabels[layout]}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>排版</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
+    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>风格</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>排版</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
     <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : layout === 'wall' && style.content === 'none' ? '点海报编辑，在「风格」中恢复底栏' : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
@@ -608,14 +626,13 @@ function sharePreferences() {
     '<form id="options">' +
       field('主标题', 'title', opts.title || 'MY LIVE TOUR', 'maxlength="24"') +
       [
-        ...(view.ids ? [] : [['attended', '仅展示已参加']]),
         ['noCity', '隐藏城市'],
         ['noDate', '隐藏日期'],
         ['showVenue', '显示场馆'],
       ]
         .map(
           ([k, t]) =>
-            `<label class="row">${t}<input type="checkbox" name="${k}" ${(k === 'attended' ? view.past : opts[k]) ? 'checked' : ''}></label>`,
+            `<label class="row">${t}<input type="checkbox" name="${k}" ${opts[k] ? 'checked' : ''}></label>`,
         )
         .join('') +
       '<button class="primary">应用设置</button></form>',
@@ -628,10 +645,8 @@ function sharePreferences() {
       title: f.get('title').trim() || 'MY LIVE TOUR',
       noCity: f.has('noCity'),
       noDate: f.has('noDate'),
-      attended: view.ids ? opts.attended || false : f.has('attended'),
       showVenue: e.target.elements.showVenue ? f.has('showVenue') : !!opts.showVenue,
     }
-    view.past = db.options.attended
     modal.close()
     await save('修改分享设置')
     render()
