@@ -31,9 +31,9 @@ const shareList = () =>
     view.ids ? view.ids.includes(s.id) : view.past ? statusOf(s) === '已参加' : inTour(s),
   )
 const styles = {
+  wall: ['海报墙', '缺少海报时，自动绘制专属封面'],
   tickets: ['票根', '每场一张票，连演的每一天单独留念'],
   journal: ['年表', '按时间排列，保留演出名和音乐节阵容'],
-  wall: ['海报墙', '缺少海报时，自动绘制专属封面'],
 }
 const singleStyles = {
   print: ['原幅', '完整保留海报，信息区配色取自原图'],
@@ -148,16 +148,115 @@ function singlePicker(s, layout) {
   }
 }
 function recommend(shows) {
-  const groups = cards(shows)
   if (shows.length === 1) return singleImage(shows[0]) ? 'print' : 'type'
-  if (groups.length >= 3 && groups.filter((s) => db.covers[s.id] || s.art).length >= groups.length / 2)
-    return 'wall'
-  if (shows.length <= 4) return 'tickets'
-  return 'journal'
+  return 'wall'
 }
 function currentLayout(shows) {
   const available = shows.length === 1 ? singleStyles : styles
   return Object.hasOwn(available, view.layout) ? view.layout : recommend(shows)
+}
+function designName(layout, style) {
+  if (layout === 'wall') return wallLooks[style.look]
+  if (layout === 'journal') return decals[style.decal]
+  return style.finish === 'blend' ? '渐变' : '纯色'
+}
+function designPanel(layout, style) {
+  const choice = (key, value, content, cls = '') =>
+    btn(
+      'formatChoice:' + key + ':' + value,
+      content,
+      cls,
+      'aria-pressed="' + (value === style[key]) + '"',
+    )
+  if (layout === 'wall') {
+    const hints = {
+      classic: '深黑底色，保留最大的海报面积',
+      rock: '朱红撕边、闪电与棋盘格，像一张地下演出传单',
+      dream: '粉紫珠光、缎带和星芒，配白色相纸边框',
+      film: '米色相纸、底片齿孔与逐帧编号',
+    }
+    return `<div class="decisions walls">${Object.entries(wallLooks)
+      .map(([k, title]) =>
+        choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + title),
+      )
+      .join('')}</div><p class="design-hint">${hints[style.look]}</p>`
+  }
+  if (layout === 'tickets') {
+    const blend = style.finish === 'blend'
+    const swatches = ticketSwatches
+      .map(([name, stock, end], i) =>
+        btn(
+          'formatChoice:swatch:' + i,
+          '<i style="background:' +
+            (blend ? 'linear-gradient(120deg,' + stock + ',' + end + ')' : stock) +
+            '"></i>',
+          '',
+          `aria-label="${name}" aria-pressed="${style.stock === stock && (!blend || style.end === end)}"`,
+        ),
+      )
+      .join('')
+    const input = (key, title) =>
+      `<label class="choose-ink">${title}<i style="background:${style[key]}"></i><input type="color" value="${style[key]}" data-color="${key}" aria-label="${title}"></label>`
+    return `<div class="format-seg">${choice('finish', 'flat', '统一纯色')}${choice('finish', 'blend', '统一渐变')}</div>
+      <div class="ink-presets">${swatches}</div>
+      <div class="ink-mix">${input('stock', blend ? '起始色' : '自选票色')}${blend ? input('end', '结束色') : ''}</div>
+      <p class="design-hint">${ticketInk(style, colorSets[style.palette][1] || '#1a2130', colorSets[style.palette][3] || '#fff6e9').wash ? '为看清文字，已自动调浅票面' : '字色会根据票面明暗自动适配'}</p>`
+  }
+  const src = mediaURL(style.stickerId)
+  const options = Object.entries(decals)
+    .filter(([k]) => k !== 'own')
+    .map(([k, name]) =>
+      choice(
+        'decal',
+        k,
+        '<canvas data-stamp="' + k + '" width="180" height="110" aria-hidden="true"></canvas>' + name,
+      ),
+    )
+    .join('')
+  const upload = btn(
+    'formatUpload',
+    ic('ImagePlus', 17) + (src ? '换一张' : '从相册添加贴图'),
+    'pick-sticker',
+  )
+  return `<div class="decisions stickers">${options}</div>
+    <div class="sticker-files">${src ? choice('decal', 'own', '<img src="' + src + '" alt="">我的贴图') + upload + btn('formatRemove', '移除', 'remove-sticker') : upload}</div>
+    <input id="stickerFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden style="display:none">
+    <p class="design-hint">推荐透明 PNG，原比例放在年份右侧</p>`
+}
+function paintStamps() {
+  for (const el of document.querySelectorAll('[data-stamp]')) {
+    const ctx = el.getContext('2d')
+    ctx.translate(90, 55)
+    if (el.dataset.stamp === 'none') {
+      ctx.strokeStyle = '#adada8'
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.arc(0, 0, 29, 0, Math.PI * 2)
+      ctx.moveTo(-20, 20)
+      ctx.lineTo(20, -20)
+      ctx.stroke()
+    } else {
+      ctx.scale(0.46, 0.46)
+      ctx.translate(-837, -225)
+      journalArt(ctx, el.dataset.stamp, '#172329', '#d9371c', String(db.year))
+    }
+  }
+}
+document.addEventListener('change', async (e) => {
+  const el = e.target
+  if (!view.design || !view.format || busy || working) return
+  if (el.dataset.color) return formatAction('formatChoice', el.dataset.color + ':' + el.value)
+  if (el.id !== 'stickerFile') return
+  const file = el.files[0]
+  el.value = ''
+  const stickerId = await readPhoto(file)
+  if (!stickerId || !el.isConnected || busy || working) return
+  storedMedia.set(stickerId, file)
+  view.format = { ...view.format, stickerId, decal: 'own' }
+  render()
+})
+function formatActions(label) {
+  return `<div class="format-actions">${btn('formatReset', '恢复默认', 'small')}${btn('formatCancel', '取消', 'plain')}${btn('formatApply', '保存' + label, 'primary')}</div>`
 }
 function typographyPanel(layout, shows, style) {
   const plan = columnPlan(layout, shows, style)
@@ -189,33 +288,43 @@ function typographyPanel(layout, shows, style) {
         `<i style="background:${spot || '#e74622'}"></i>${name}`,
       ]),
     )}
-    <div class="format-actions">${btn('formatReset', '恢复默认', 'small')}${btn('formatCancel', '取消', 'plain')}${btn('formatApply', '保存排版', 'primary')}</div>
+    ${formatActions('排版')}
   </div>`
 }
 async function formatAction(a, v) {
   const shows = shareList(),
     layout = currentLayout(shows)
-  if (a === 'formatStart') {
+  if (a === 'formatStart' || a === 'formatDesign') {
+    view.design = a === 'formatDesign'
     view.format = posterStyle(layout)
     view.y = 0
   } else if (!view.format) return
-  else if (a === 'formatChoice') {
+  else if (a === 'formatUpload') return $('#stickerFile').click()
+  else if (a === 'formatRemove') {
+    view.format.stickerId = ''
+    if (view.format.decal === 'own') view.format.decal = 'none'
+  } else if (a === 'formatChoice') {
     const [key, value] = v.split(':')
-    const draft = posterStyle(layout, {
-      ...view.format,
-      [key]: ['columns', 'size'].includes(key) ? Number(value) : value,
-    })
+    const patch =
+      key === 'swatch'
+        ? { stock: ticketSwatches[value][1], end: ticketSwatches[value][2] }
+        : { [key]: ['columns', 'size'].includes(key) ? Number(value) : value }
+    const draft = posterStyle(layout, { ...view.format, ...patch })
     if (JSON.stringify(draft) === JSON.stringify(view.format)) return
     view.format = draft
     view.y = scrollY
   } else if (a === 'formatReset') {
-    view.format = posterStyle(layout, {})
+    const defaults = posterStyle(layout, {})
+    if (view.design) {
+      Object.assign(view.format, decoration(layout, { stickerId: view.format.stickerId }))
+    } else view.format = { ...defaults, ...decoration(layout, view.format) }
   } else {
     if (a === 'formatApply') {
       db.options.typography = { ...db.options.typography, [layout]: posterStyle(layout, view.format) }
-      if (!(await save('修改分享排版'))) return
+      if (!(await save(view.design ? '修改分享风格' : '修改分享排版'))) return
     }
     delete view.format
+    delete view.design
     view.y = 0
   }
   render()
@@ -255,9 +364,19 @@ function share() {
   const proof = btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')
   const hint = '<small id="sizeHint" aria-live="polite">正在排版…</small>'
   if (view.format) {
-    return `<header class="between studio format-head">${btn('formatCancel', ic('ChevronLeft') + '返回')}<b>${choices[layout][0]} · 排版</b><small>${plan.choices.length > 1 ? plan.cols + ' 列' : '当前模板'}</small></header>
-      <div class="studio formatting">${proof}${hint}${typographyPanel(layout, shows, style)}</div>`
+    const editing = view.design ? decorLabels[layout] : '排版'
+    const info = view.design
+      ? designName(layout, style)
+      : plan.choices.length > 1
+        ? plan.cols + ' 列'
+        : '当前模板'
+    return `<header class="between studio format-head">${btn('formatCancel', ic('ChevronLeft') + '返回')}<b>${choices[layout][0]} · ${editing}</b><small>${info}</small></header>
+      <div class="studio formatting ${view.design ? 'designing' : ''}">${proof}${hint}${view.design ? designPanel(layout, style) + formatActions(editing) : typographyPanel(layout, shows, style)}</div>`
   }
+  const layoutInfo =
+    plan.choices.length > 1
+      ? (plan.choices.includes(style.columns) ? '' : '自动 · ') + plan.cols + ' 列'
+      : style.size + '%'
   return (
     head +
     `<div class="studio ${one ? 'solo' : ''}">
@@ -273,7 +392,7 @@ function share() {
         ),
       )
       .join('')}</div>
-    ${plan.choices.length > 1 ? btn('formatStart', `<span>排版</span><span>${plan.choices.includes(style.columns) ? '' : '自动 · '}${plan.cols} 列　${style.size}% ${ic('ChevronRight', 16)}</span>`, 'layout-link') : ''}
+    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>${decorLabels[layout]}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>排版</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
     <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
@@ -440,6 +559,7 @@ async function shareAction(a, v) {
   }
 }
 async function prepareShare() {
+  if (view.design) paintStamps()
   let token = ++shareToken,
     el = $('#print')
   if (shareURL) URL.revokeObjectURL(shareURL)

@@ -1309,11 +1309,11 @@ a#download {
   background: linear-gradient(
     173deg,
     #182342 12%,
-    #ffc35e 12% 36%,
+    #f7ebd3 12% 36%,
     #182342 37% 40%,
-    #ff8768 41% 65%,
+    #f7ebd3 41% 65%,
     #182342 66% 69%,
-    #b7c7fe 70% 93%,
+    #f7ebd3 70% 93%,
     #182342 94%
   );
 }
@@ -1575,5 +1575,222 @@ a#download {
   .format-seg button i {
     width: 6px;
     height: 6px;
+  }
+}
+
+.design-links,
+.ink-mix,
+.sticker-files,
+.decisions,
+.ink-presets {
+  display: flex;
+  gap: 8px;
+}
+.design-links .layout-link {
+  flex: 1;
+  min-height: 43px;
+}
+.design-links .layout-link span:last-child {
+  gap: 1px;
+  font-size: 0.79rem;
+}
+.designing .proof {
+  height: clamp(170px, calc(100dvh - 395px - var(--safe)), 600px);
+}
+.designing:has(.walls) .proof {
+  height: clamp(170px, calc(100dvh - 355px - var(--safe)), 600px);
+}
+.designing #sizeHint {
+  margin-bottom: 18px;
+}
+.decisions button,
+.sticker-files button,
+.choose-ink {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: #424449;
+  background: #ededeb;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.decisions button {
+  padding: 8px 3px;
+  flex-direction: column;
+}
+.decisions button[aria-pressed='true'],
+.sticker-files button[aria-pressed='true'] {
+  border-color: var(--red);
+  color: #b92c12;
+  background: #fff5ef;
+  font-weight: 600;
+}
+.walls i {
+  width: 49px;
+  height: 60px;
+  display: block;
+  position: relative;
+  border-radius: 3px;
+  background: #17181c;
+  box-shadow: 0 1px 3px #16162125;
+  overflow: hidden;
+}
+.walls i::before,
+.walls i::after,
+.walls b {
+  position: absolute;
+  display: block;
+  content: '';
+}
+.walls i::before {
+  top: 5px;
+  left: 5px;
+  width: 24px;
+  height: 3px;
+  background: #f8ebd9;
+}
+.walls i::after {
+  bottom: 4px;
+  left: 5px;
+  right: 5px;
+  height: 5px;
+  background: #f8ebd9;
+}
+.walls b {
+  inset: 12px 5px;
+  background:
+    linear-gradient(0deg, transparent 46%, var(--split, #17181c) 46% 54%, transparent 54%),
+    linear-gradient(90deg, transparent 46%, var(--split, #17181c) 46% 54%, transparent 54%),
+    conic-gradient(#ebad90, #c58986, #766885, #436996, #f5da99, #ebad90);
+}
+.walls .sw-rock {
+  background: repeating-conic-gradient(#ff4b35 0 25%, #171719 0 50%) 0 0 / 5px 5px;
+}
+.walls .sw-rock b {
+  box-shadow: 0 0 0 3px #171719;
+}
+.walls .sw-rock::before {
+  width: 32px;
+  height: 8px;
+  background: #fd4b34;
+  top: 0;
+  left: 0;
+  transform: skew(-23deg);
+}
+.walls .sw-rock::after {
+  background: #fd4b34;
+}
+.walls .sw-dream {
+  background: linear-gradient(150deg, #ffd9e5, #dcd0fe, #c6e1ff);
+  --split: white;
+}
+.walls .sw-dream b {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.walls .sw-dream::before {
+  background: #a25d8e;
+}
+.walls .sw-film {
+  background: #ede3cc;
+}
+.walls .sw-film b {
+  outline: 2px dotted #191919;
+  box-shadow: 0 0 0 1px black;
+}
+.walls .sw-film::before,
+.walls .sw-film::after {
+  background: #222;
+}
+.design-hint {
+  text-align: center;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 0.79rem;
+}
+.ink-presets {
+  margin: 12px 0;
+  justify-content: space-evenly;
+}
+.ink-presets button {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+}
+.ink-presets i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #13131f18;
+}
+.ink-presets button[aria-pressed='true'] {
+  border-color: #25262b;
+}
+.choose-ink {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  min-height: 45px;
+  overflow: hidden;
+}
+.choose-ink i {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  border: 1px solid #13131f18;
+}
+.choose-ink input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.choose-ink:focus-within {
+  outline: 2px solid var(--red);
+}
+.stickers {
+  gap: 5px;
+}
+.stickers canvas {
+  width: 100%;
+  max-width: 82px;
+}
+.sticker-files {
+  margin-top: 12px;
+}
+.sticker-files img {
+  width: 30px;
+  height: 31px;
+  object-fit: contain;
+}
+.sticker-files button {
+  min-height: 44px;
+}
+.sticker-files .remove-sticker {
+  flex: 0 0 50px;
+  color: #b92c12;
+}
+@media (max-width: 360px) {
+  .design-links .layout-link {
+    padding: 0 7px;
+    font-size: 0.78rem;
+  }
+  .design-links .layout-link span:last-child {
+    font-size: 0.74rem;
+  }
+  .ink-presets {
+    gap: 3px;
+  }
+  .decisions button {
+    font-size: 0.76rem;
   }
 }

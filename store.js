@@ -80,6 +80,8 @@ function mediaURL(key) {
 }
 function referenced(state) {
   let refs = new Set([...Object.values(state.covers), ...Object.values(state.recaps)])
+  const sticker = state.options?.typography?.journal?.stickerId
+  if (sticker) refs.add(sticker)
   for (const s of [...state.items, ...state.trash]) {
     if (s.art) refs.add(s.art)
     for (let k of [...(s.gallery || []), ...(s.memories || [])]) refs.add(k)

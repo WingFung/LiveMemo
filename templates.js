@@ -15,6 +15,7 @@ const colorSets = {
 }
 function posterStyle(layout, raw = db.options.typography?.[layout]) {
   return {
+    ...decoration(layout, raw),
     columns: [1, 2, 3, 4, 5, 6].includes(raw?.columns) ? raw.columns : 0,
     size: [88, 100, 112].includes(raw?.size) ? raw.size : 100,
     face: typeof raw?.face === 'string' && Object.hasOwn(typefaces, raw.face) ? raw.face : 'system',
@@ -411,7 +412,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text(place(s), 1022, y + step * deltay, Math.min(32, step * 0.32), col, fg, 'right')
     })
   }
-  function journal() {
+  async function journal() {
     const multi = cols > 1
     const rows = Math.ceil(groups.length / cols)
     const top = multi ? 369 : 410
@@ -427,18 +428,16 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     label('LIVE INDEX', 1022, 78, 26, 256, red, 'right')
     line(58, 106, 1022, 106, black, 4)
     text(year, 44, 313, 235, 567, black, 'left', 'bold', sans)
-    c.save()
-    c.translate(824, 224)
-    c.scale(0.95, 0.73)
-    c.rotate(-0.4)
-    for (let i = 0; i < 26; i++) {
-      c.beginPath()
-      c.ellipse((i - 12.5) * 10, 0, 66, 95 - i * 0.84, i * 0.055, 0, Math.PI * 2)
-      c.lineWidth = 3.4
-      c.strokeStyle = red
-      c.stroke()
-    }
-    c.restore()
+    if (style.decal === 'own') {
+      const image = new Image()
+      image.src = mediaURL(style.stickerId)
+      await image.decode()
+      if (cancelled()) return
+      const z = Math.min(367 / image.width, 200 / image.height)
+      const w = image.width * z,
+        h = image.height * z
+      c.drawImage(image, 837 - w / 2, 228 - h / 2, w, h)
+    } else journalArt(c, style.decal, black, red, year)
     grain(0.048)
     line(58, 350, 1022, 350, black, 4)
     if (!multi) {
@@ -474,56 +473,65 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const gap = cols === 1 ? 24 : cols === 2 ? 31 : 38
     const block = Math.max(minStep, Math.min(510, 1074 / (rows * ratio)))
     size(start + rows * block * ratio + 124)
-    const navy = '#172438',
-      dark = darkText || '#1a2130',
-      light = lightText || cream
-    rect(0, 0, W, H, navy)
-    label('TICKET COLLECTION', 60, 77, 27, 670, lightAccent || '#ffbf7e')
-    text(title, 53, 187, 86, 686, light, 'left', 'bold')
-    text(year, 1021, 187, 94, 232, lightAccent || '#ffb484', 'right', 'italic', serif)
-    const palette = ['#ffaf72', '#9edacf', '#efaebf', '#abbff4', '#f7d980']
+    const { ink, wash, onDark } = ticketInk(style, darkText || '#1a2130', lightText || '#fff6e9')
+    const ground = onDark ? '#efece5' : '#172438',
+      heading = onDark ? darkText || '#172438' : lightText || cream,
+      spot = onDark ? darkAccent || '#a84325' : lightAccent || '#ffb484'
+    rect(0, 0, W, H, ground)
+    label('TICKET COLLECTION', 60, 77, 27, 670, spot)
+    text(title, 53, 187, 86, 686, heading, 'left', 'bold')
+    text(year, 1021, 187, 94, 232, spot, 'right', 'italic', serif)
     shows.forEach((s, i) => {
-      const h = block - gap,
-        color = palette[i % palette.length]
+      const h = block - gap
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - qty) * (width + gutter)) / 2 : 0
       c.save()
       c.translate(58 + (i % cols) * (width + gutter) + shift, start + row * block * ratio)
       c.scale(ratio, ratio)
-      rect(0, 0, 964, h, color, 16)
-      for (const edge of [0, 964]) {
-        for (let j = 13; j < h; j += 22) circle(edge, j, 5.2, navy)
+      let color = style.stock
+      if (style.finish === 'blend') {
+        color = c.createLinearGradient(0, 0, 964, h)
+        color.addColorStop(0, style.stock)
+        color.addColorStop(1, style.end)
       }
-      for (const edge of [0, h]) circle(740, edge, 17, navy)
+      rect(0, 0, 964, h, color, 16)
+      if (wash) rect(0, 0, 964, h, wash, 16)
+      c.strokeStyle = '#ffffff60'
+      c.lineWidth = 2
+      c.stroke()
+      for (const edge of [0, 964]) {
+        for (let j = 13; j < h; j += 22) circle(edge, j, 5.2, ground)
+      }
+      for (const edge of [0, h]) circle(740, edge, 17, ground)
       c.setLineDash([10, 9])
-      line(740, 19, 740, h - 19, dark, 2)
+      line(740, 19, 740, h - 19, ink, 2)
       c.setLineDash([])
       const alias = custom(s)
       const detail = s.picks?.length ? s.picks.join('  ✦  ') : alias ? '' : sub(s)
       const main = alias || s.artist
       const small = cols > 1 ? Math.min(h * 0.133, 42) : h > 330 ? 28 : 21
-      label('LIVE / ' + pad(i + 1), 44, h * 0.192, small, 252, dark)
-      text(place(s), 700, h * 0.192, small, 388, dark, 'right')
-      text(main, 40, h * (detail ? 0.554 : 0.65), Math.min(98, h * 0.286), 660, dark, 'left', 'bold')
-      text(detail, 43, h * 0.843, Math.min(54, h * 0.173), 660, dark, 'left', '500')
+      label('LIVE / ' + pad(i + 1), 44, h * 0.192, small, 252, ink)
+      text(place(s), 700, h * 0.192, small, 388, ink, 'right')
+      text(main, 40, h * (detail ? 0.554 : 0.65), Math.min(98, h * 0.286), 660, ink, 'left', 'bold')
+      text(detail, 43, h * 0.843, Math.min(54, h * 0.173), 660, ink, 'left', '500')
       const slot = opts.noDate ? '' : s.slot
-      label(opts.noDate ? 'NO.' : year, 852, h * 0.2, Math.min(h * 0.127, 38), 151, dark, 'center')
+      label(opts.noDate ? 'NO.' : year, 852, h * 0.2, Math.min(h * 0.127, 38), 151, ink, 'center')
       text(
         opts.noDate ? pad(i + 1) : md(s.start),
         852,
         h * 0.595,
         Math.min(h * 0.265, 72),
         184,
-        dark,
+        ink,
         'center',
         'bold',
       )
-      if (slot) text(slot, 852, h * 0.843, Math.min(38, h * 0.14), 170, dark, 'center')
-      else star(852, h * 0.8, Math.min(43, h * 0.1), dark)
+      if (slot) text(slot, 852, h * 0.843, Math.min(38, h * 0.14), 170, ink, 'center')
+      else star(852, h * 0.8, Math.min(43, h * 0.1), ink)
       c.restore()
     })
     grain(0.065)
-    footer(light, lightAccent || '#ffac71')
+    footer(heading, spot)
   }
   // Small, original geometric sleeves for gaps in the poster collection.
   function sleeve(s, i) {
@@ -535,9 +543,33 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       ['#d1db89', '#184a46', '#eee6c9'],
       ['#312e67', '#efb1cb', '#f47953'],
     ]
-    const [a, b, d] = palettes[i % palettes.length]
+    const themed =
+      {
+        rock: [
+          ['#ff5a42', '#22191b', '#fff0d7'],
+          ['#f7edcf', '#272021', '#e93f2e'],
+          ['#252224', '#ffeccf', '#ff5337'],
+        ],
+        dream: [
+          ['#f8d9e6', '#784669', '#fffaf4'],
+          ['#cfddfe', '#4e5589', '#fff9ef'],
+          ['#efe1fe', '#6a5494', '#f1a3cf'],
+        ],
+        film: [
+          ['#c8c7b6', '#25453c', '#e16e44'],
+          ['#c97e55', '#281e19', '#f7db9e'],
+          ['#24413c', '#f5e6c7', '#fdaf57'],
+        ],
+      }[style.look] || palettes
+    const [a, b, d] = themed[i % themed.length]
     rect(0, 0, 232, 256, a)
-    if (i % 4 === 0) {
+    if (style.look === 'rock' && i % 4 === 0) {
+      electric(c, 116, 101, 0.88, d, b)
+    } else if (style.look === 'dream' && i % 4 === 0) {
+      bow(c, 117, 91, 0.81)
+      star(51, 151, 16, b)
+      star(169, 39, 11, b)
+    } else if (i % 4 === 0) {
       circle(121, 104, 69, d)
       for (let j = 0; j < 30; j++) {
         c.beginPath()
@@ -570,23 +602,123 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       }
       star(118, 107, 84, d)
     }
-    const dark = i % 6 === 0 || i % 6 === 5
+    const dark = style.look === 'classic' && (i % 6 === 0 || i % 6 === 5)
     rect(0, 202, 232, 54, a)
     text(s.artist, 116, 238, 26, 212, dark ? cream : b, 'center', 'bold')
-    label(pad(i + 1), 12, 23, 14, 50, dark ? cream : b)
+    if (style.look !== 'film') label(pad(i + 1), 12, 23, 14, 50, dark ? cream : b)
   }
   async function wall() {
+    const rock = style.look === 'rock',
+      dream = style.look === 'dream',
+      film = style.look === 'film'
+    const classic = style.look === 'classic'
     const rows = Math.ceil(groups.length / cols),
       step = 1000 / cols,
       ratio = step / 250
-    size(280 + 328 * rows * ratio)
-    const black = '#101013',
+    const start = classic ? 111 : film ? 162 + 22 * ratio : 164
+    const rowHeight = film ? 363 : 328
+    size(start + 169 + rowHeight * rows * ratio)
+    const black = film ? '#1f1d19' : dream ? '#513455' : '#101013',
       paper = '#fff8ed',
-      orange = lightAccent || '#ff956e'
-    rect(0, 0, W, H, black)
-    text(title, 48, 72, 43, 335, lightText || paper)
-    text('/', 406, 72, 46, 27, orange)
-    text(year, 445, 74, 67, 138, lightText || paper, 'left', 'italic', serif)
+      accent = lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
+      fg = lightText || paper
+    const headerInk = dream || film ? darkText || black : fg
+    const headerAccent = dream ? darkAccent || '#a43570' : film ? darkAccent || '#af451b' : accent
+    const footerFill = dream ? '#fffbff' : film ? black : rock ? '#ff5036' : paper
+    const footerInk = film ? paper : black
+    rect(0, 0, W, H, film ? '#eee7d6' : black)
+    if (classic) {
+      text(title, 48, 72, 43, 335, fg)
+      text('/', 406, 72, 46, 27, accent)
+      text(year, 445, 74, 67, 138, fg, 'left', 'italic', serif)
+    } else if (rock) {
+      // A two-colour gig flyer with a torn edge and screened ink.
+      const rand = random(73)
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(W, 0)
+      c.lineTo(W, 106)
+      for (let x = W; x >= 0; x -= 5) c.lineTo(x, 122 + rand() * 12 + Math.sin(x * 0.014) * 8)
+      c.lineTo(0, 0)
+      c.fillStyle = '#ff492f'
+      c.fill()
+      c.fillStyle = '#101013'
+      c.beginPath()
+      c.moveTo(622, 0)
+      c.lineTo(1080, 0)
+      c.lineTo(1080, 161)
+      c.lineTo(561, 161)
+      c.fill()
+      for (let i = 0; i < 2200; i++) {
+        const x = rand() * 580,
+          y = rand() * 132
+        rect(x, y, rand() * 7, rand() * 1.4, '#1813106a')
+      }
+      for (const x of [0, W - 22]) {
+        for (let j = 0; j * 11 < H - 154; j++) rect(x + (j % 2) * 11, 154 + j * 11, 11, 11, '#ff5138')
+      }
+      c.save()
+      c.translate(38, 95)
+      c.transform(1, -0.032, -0.16, 1, 0, 0)
+      text(title, 0, 0, 84, 319, black, 'left', '900')
+      text(year, 392, 0, 79, 131, black, 'left', '900')
+      c.restore()
+      electric(c, 396, 59, 0.46, paper, black)
+      grain(0.09)
+    } else if (dream) {
+      rect(0, 0, W, H, gradient(0, H, '#ffdfea', '#e2dafa', '#cbe7fe', '#ffdae9'))
+      const glow = (x, y, r, color) => {
+        const g = c.createRadialGradient(x, y, 0, x, y, r)
+        g.addColorStop(0, color)
+        g.addColorStop(1, '#ffffff00')
+        rect(x - r, y - r, 2 * r, 2 * r, g)
+      }
+      glow(174, 48, 340, '#fffdf4')
+      glow(887, H - 72, 498, '#fff4fb')
+      for (const side of [0, 1]) {
+        c.save()
+        if (side) {
+          c.translate(W, 0)
+          c.scale(-1, 1)
+        }
+        for (let y = 30; y < H; y += 37) circle(-2, y, 21, '#ffffff92')
+        for (let y = 47; y < H - 20; y += 84) {
+          star(27, y, 12, '#ffffff')
+          star(28, y + 35, 5, '#b16cae')
+        }
+        c.restore()
+      }
+      text(title, 52, 103, 61, 286, headerInk, 'left', 'italic bold', serif)
+      bow(c, 397, 74, 0.46)
+      text(year, 461, 101, 62, 110, headerInk, 'left', 'italic', serif)
+      for (const [x, y, r] of [
+        [67, 43, 12],
+        [324, 120, 8],
+        [459, 32, 12],
+        [512, 119, 8],
+        [570, 46, 10],
+        [1000, 123, 10],
+      ]) {
+        star(x, y, r, '#dc77a7')
+        star(x + 12, y - 11, 5, '#ffffff')
+      }
+      grain(0.035)
+    } else {
+      grain(0.07)
+      label('CONTACT SHEET', 50, 54, 20, 290, headerAccent)
+      text(title, 46, 123, 64, 377, headerInk, 'left', 'bold', serif)
+      text(year, 444, 123, 64, 129, headerAccent, 'left', 'italic', serif)
+      for (let x = 50; x < 1031; x += 10) rect(x, 15, 1.5, x % 50 ? 6 : 12, black)
+      for (let row = 0; row < rows; row++) {
+        const y = start + row * rowHeight * ratio
+        rect(31, y - 22 * ratio, 1018, 354 * ratio, black, 5)
+        for (const end of [-17, 318]) {
+          for (let j = 0; j < 54; j++) rect(47 + j * 18.45, y + end * ratio, 10, 9 * ratio, '#eee7d6', 2)
+        }
+      }
+    }
+    c.save()
+    c.translate(0, classic ? 0 : film ? 37 : 19)
     const [fav, n] = artists[0] || []
     if (fav && n > 1 && n !== artists[1]?.[1]) {
       const tours = new Map()
@@ -594,19 +726,20 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         const t = s.title.match(/「(.+?)」/)?.[1] || s.short || s.title || s.artist
         tours.set(t, (tours.get(t) || 0) + 1)
       }
-      text('★ 年度最爱', 602, 51, 17, 98, orange)
-      text(fav, 983, 51, 23, 270, lightText || paper, 'right')
-      text(n + ' 场', 1031, 51, 19, 44, orange, 'right')
+      text('★ 年度最爱', 602, 51, 17, 98, headerAccent)
+      text(fav, 983, 51, 23, 270, headerInk, 'right')
+      text(n + ' 场', 1031, 51, 19, 44, headerAccent, 'right')
       text(
         [...tours].map(([t, k]) => '「' + t + '」 × ' + k).join('  ·  '),
         1031,
         81,
         17,
         428,
-        lightText || paper,
+        headerInk,
         'right',
       )
-    } else label('LIVE ARCHIVE', 1031, 70, 26, 418, lightText || paper, 'right')
+    } else label('LIVE ARCHIVE', 1031, 70, 26, 418, headerInk, 'right')
+    c.restore()
     for (const [i, s] of groups.entries()) {
       if (cancelled()) return
       const ref = !view.illustrated && (db.covers[s.id] || s.members.find((m) => m.art)?.art)
@@ -626,10 +759,17 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       c.save()
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - groups.length) * step) / 2 : 0
-      c.translate(40 + 9 * ratio + (i % cols) * step + shift, 111 + row * 328 * ratio)
+      c.translate(40 + 9 * ratio + (i % cols) * step + shift, start + row * rowHeight * ratio)
       c.scale(ratio, ratio)
       c.save()
-      rect(0, 0, w, h, s.tint || '#30344a', 5)
+      if (dream) {
+        c.shadowBlur = 7 * ratio
+        c.shadowColor = '#985a8833'
+        c.shadowOffsetY = 5 * ratio
+        rect(-5, -5, w + 10, h + 68, '#fffaffdb', 13)
+        c.shadowBlur = c.shadowOffsetY = 0
+      }
+      rect(0, 0, w, h, s.tint || '#30344a', dream ? 10 : classic ? 5 : 0)
       c.clip()
       if (img) {
         const crop = db.covers[s.id] ? null : s.members.find((m) => m.art === ref)?.crop
@@ -651,31 +791,37 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         text(caption(s), 116, 233, 20, 219, lightText || paper, 'center', 'bold')
       }
       c.restore()
-      text(custom(s) || shareName(s), 0, 283, 18, w, lightText || paper)
-      text(date(s), 0, 307, 17, opts.showVenue ? 114 : 156, orange)
-      text(
-        place(s),
-        w,
-        307,
-        17,
-        opts.noDate ? 232 : opts.showVenue ? 110 : 70,
-        lightText || paper,
-        'right',
-      )
+      const edge = dream ? 6 : 0,
+        ink = dream ? headerInk : fg
+      if (film) {
+        rect(0, 0, 39, 23, black)
+        label(pad(i + 1), 18, 16, 14, 29, accent, 'center')
+      }
+      text(custom(s) || shareName(s), edge, 281, 18, w - 2 * edge, ink)
+      const spotSpace = opts.noDate ? 0 : !place(s) ? w - edge * 2 : opts.showVenue ? 114 : 149
+      text(date(s), edge, 305, 17, spotSpace, dream ? headerAccent : accent)
+      text(place(s), w - edge, 305, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
       c.restore()
     }
     const y = H - 136
-    rect(48, y, 984, 111, paper, 9)
-    label('TOUR STOPS' + (span ? '   /   ' + span : ''), 73, y + (opts.noCity ? 63 : 39), 17, 424, black)
+    rect(48, y, 984, 111, footerFill, dream ? 32 : rock ? 0 : 9)
+    label(
+      'TOUR STOPS' + (span ? '   /   ' + span : ''),
+      73,
+      y + (opts.noCity ? 63 : 39),
+      17,
+      424,
+      footerInk,
+    )
     if (shows.length > 1)
-      text(shows.length + ' 场演出', 823, y + (opts.noCity ? 65 : 40), 22, 180, black, 'right')
-    if (!opts.noCity) text(cities.join('　✦　'), 73, y + 84, 23, 751, black)
-    for (let j = 6; j < 109; j += 10) rect(849, y + j, 1, 5, '#aa9483')
-    text(signature, 940, y + 50, 26, 146, black, 'center', 'bold')
+      text(shows.length + ' 场演出', 823, y + (opts.noCity ? 65 : 40), 22, 180, footerInk, 'right')
+    if (!opts.noCity) text(cities.join('　✦　'), 73, y + 84, 23, 751, footerInk)
+    for (let j = 6; j < 109; j += 10) rect(849, y + j, 1, 5, footerInk + '77')
+    text(signature, 940, y + 50, 26, 146, footerInk, 'center', 'bold')
     c.save()
     c.translate(878, y + 62)
     c.scale(0.78, 0.78)
-    brand(0, 0, black, coral)
+    brand(0, 0, footerInk, rock ? black : dream ? '#c1598b' : coral)
     c.restore()
   }
   try {
