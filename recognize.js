@@ -1,0 +1,317 @@
+'use strict'
+
+// Offline, deterministic recognition. The caller supplies the current year and
+// the device's own records. A missing or ambiguous field never erases the rest.
+function concertReader(year, items = []) {
+  const norm = (s) => s.normalize('NFKC').replace(/[’]/g, "'").toLowerCase()
+  const clean = (s) =>
+    s
+      .replace(/\(\s*\)/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .replace(/^[\s,，|/、:：@·・]+|[\s,，|/、:：@·・]+$/g, '')
+      .replace(/^[-–—]\s+|\s+[-–—]$/g, '')
+      .trim()
+  const key = (s) => norm(s).replace(/\s+/g, '')
+  const letters = /[a-z0-9]/i
+  function index(rows) {
+    const map = new Map()
+    for (const [name, ...aliases] of rows)
+      for (const alias of [name, ...aliases])
+        if (alias && !map.has(key(alias))) map.set(key(alias), name)
+    return map
+  }
+  const artists = index(artistNames)
+  const cities = index(cityNames)
+  const locations = new Map(),
+    venues = new Map()
+  function venue(city, name, ...aliases) {
+    const canonical = cities.get(key(city)) || city
+    for (const alias of [name, ...aliases]) {
+      const k = key(alias)
+      if (locations.has(k) && locations.get(k) !== canonical) locations.set(k, '')
+      else locations.set(k, canonical)
+      if (!venues.has(k)) venues.set(k, name)
+    }
+  }
+  for (const entry of venueNames) venue(...entry)
+  for (const item of items) {
+    for (const a of item.picks || [item.artist]) if (a && !artists.has(key(a))) artists.set(key(a), a)
+    if (!item.city) continue
+    if (!cities.has(key(item.city))) cities.set(key(item.city), item.city)
+    if (item.venue && !/待定|核对|未知|^TBA$/i.test(item.venue)) venue(item.city, item.venue)
+  }
+  // Keep offsets in the original line while ignoring spaces in compound names.
+  function match(text, map, prefix = false) {
+    let compact = '',
+      offsets = []
+    for (let i = 0; i < text.length; i++) {
+      const ch = norm(text[i])
+      if (/\s/.test(ch)) continue
+      compact += ch
+      for (let j = 0; j < ch.length; j++) offsets.push(i)
+    }
+    let best
+    for (const [alias, name] of map) {
+      if (!alias) continue
+      let pos = compact.indexOf(alias)
+      while (pos >= 0) {
+        if (prefix && pos > 0) break
+        const start = offsets[pos],
+          end = offsets[pos + alias.length - 1] + 1
+        const joined =
+          (letters.test(alias[0]) && letters.test(text[start - 1] || '')) ||
+          (letters.test(alias.at(-1)) && letters.test(text[end] || ''))
+        if (
+          !joined &&
+          (!best ||
+            alias.length > best.alias.length ||
+            (alias.length === best.alias.length && start > best.start))
+        )
+          best = { start, end, name, alias }
+        pos = compact.indexOf(alias, pos + 1)
+      }
+    }
+    return best
+  }
+
+  const datePattern =
+    /(?:^|[^\d])(?:(\d{4})\s*[年./-]\s*)?(\d{1,2})\s*[月./-]\s*(\d{1,2})(?:日(?!场|場)|号)?(?!\d)(?:\s*(?:[-~〜～–—至到])\s*(?:(\d{4})\s*[年./-]\s*)?(?:(\d{1,2})\s*[月./-]\s*)?(\d{1,2})(?:日(?!场|場)|号)?(?!\d))?/g
+  const iso = (y, m, d) => [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')
+  const validDate = (d) =>
+    /^(19|20|21)\d\d-/.test(d) &&
+    Number.isFinite(Date.parse(d)) &&
+    new Date(d).toISOString().slice(0, 10) === d
+  function extractDate(text, s, issues) {
+    const matches = [...text.matchAll(datePattern)]
+    if (!matches.length) {
+      issues.push('缺日期')
+      return text
+    }
+    if (matches.length > 1) issues.push('请核对多个日期')
+    const m = matches.at(-1)
+    const y = Number(m[1] || year),
+      mo = +m[2]
+    const start = iso(y, mo, +m[3])
+    const end = m[6]
+      ? iso(Number(m[4] || (mo === 12 && +m[5] === 1 ? y + 1 : y)), +(m[5] || mo), +m[6])
+      : start
+    if (validDate(start)) s.start = start
+    if (
+      s.start &&
+      validDate(end) &&
+      end >= start &&
+      Date.parse(end) - Date.parse(start) <= 365 * 86400000
+    )
+      s.end = end
+    else issues.push('日期有误')
+    const begin = m.index + (/^\d/.test(m[0]) ? 0 : 1)
+    const tail = text
+      .slice(m.index + m[0].length)
+      .replace(/^\s*\(\s*(?:周|星期|礼拜)?[一二三四五六日天月火水木金土]\s*\)/, ' ')
+    return text.slice(0, begin) + ' ' + tail
+  }
+  const slotPattern = /\(?\s*(日场|日場|午场|午場|昼公演|昼場|夜场|夜場|晚场|晚場|夜公演)\s*\)?/g
+  const titlePattern = /《([^》]+)》|「([^」]+)」|『([^』]+)』|“([^”]+)”|"([^"]+)"/g
+  const hallPattern =
+    /(?:体育|體育|运动|運動|展览|音[乐樂]|剧|劇|文化|会展|會展|竞技|競技|球|演艺|艺术|大会|大會)(?:馆|館|场|場|中心|厅|廳|院|堂|公园)|体育|公园|劇場|ホール|ドーム|アリーナ|arena|hall|stadium|live\s*house|zepp|theat(?:er|re)/i
+  // Explicit labels keep multi-word artists and unfamiliar venues intact.
+  function readLabels(text, s, titles, issues) {
+    const labels = /(?:艺人|歌手|演出名(?:称)?|城市|场馆|日期|时间|地点)\s*:/g
+    const parts = [...text.matchAll(labels)]
+    if (!parts.length) return text
+    let rest = text.slice(0, parts[0].index)
+    for (const [i, m] of parts.entries()) {
+      const value = clean(text.slice(m.index + m[0].length, parts[i + 1]?.index))
+      if (!value) continue
+      if (/^(艺人|歌手)/.test(m[0])) s.artist = artists.get(key(value)) || value
+      else if (m[0].startsWith('演出名')) {
+        if (!value.includes('\uE000')) titles.push(value)
+        rest += ' \uE000 '
+      } else if (m[0].startsWith('城市')) s.city = cities.get(key(value)) || value
+      else if (m[0].startsWith('场馆')) s.venue = venues.get(key(value)) || value
+      else rest += ' ' + value
+    }
+    const location = locations.get(key(s.venue))
+    if (location && s.city && s.city !== location) issues.push('城市与场馆不符')
+    if (!s.city && location) s.city = location
+    return rest
+  }
+  return function read(line) {
+    const s = { artist: '', title: '', city: '', venue: '', start: '', end: '', slot: '', picks: null }
+    const issues = []
+    const titles = []
+    let text = line
+      .trim()
+      .replace(/[\uE000-\uE002]/g, ' ')
+      .replace(/[０-９．／－（）＂～：＠｜]/g, (c) => c.normalize('NFKC'))
+      .replace(/^(?:\d{1,3}(?:[、)]|\.(?!\d{1,2}(?:\D|$)))|[-*•]\s+)\s*/, '')
+      .replace(titlePattern, (_, ...parts) => {
+        titles.push(parts.slice(0, 5).find(Boolean).trim())
+        return ' \uE000 '
+      })
+    // Mask festival edition numbers so e.g. 26/27 cannot be read as a date.
+    const festival = text.match(/\b(?:CDJ|COUNTDOWN\s*JAPAN)\s*(\d{2,4})\s*[-/]\s*(\d{2,4})\b/i)
+    if (festival) text = text.replace(festival[0], '\uE001')
+    text = text.replace(
+      /(?:开场|开演|入场|開演|開場|START|OPEN)?\s*\b(?:[01]?\d|2[0-3]):[0-5]\d\b(?:开场|开演|開演|開場)?/gi,
+      ' ',
+    )
+    text = extractDate(text, s, issues).replace(
+      /[(（](?:周|星期|礼拜)?[一二三四五六日天月火水木金土][)）]/g,
+      ' ',
+    )
+    text = text
+      .replace(slotPattern, (_, slot) => {
+        const value = /夜|晚/.test(slot) ? '夜场' : '日场'
+        if (s.slot && s.slot !== value) issues.push('请核对场次')
+        s.slot = value
+        return ' '
+      })
+      .replace(/\s+\(\s*\)/g, ' ')
+    text = clean(readLabels(text, s, titles, issues))
+    if (festival || /音乐节|音樂節|フェス/.test(text)) {
+      s.picks = []
+      if (festival) {
+        s.artist = 'COUNTDOWN JAPAN ' + festival[1] + '/' + festival[2]
+        text = text.replace('\uE001', ' ')
+      }
+      text = clean(
+        text.replace(/\(([^)]+)\)/, (_, names) => {
+          s.picks = names
+            .split(/[、,，/]/)
+            .map(clean)
+            .filter(Boolean)
+            .map((a) => artists.get(key(a)) || a)
+          return ' '
+        }),
+      )
+    }
+
+    const known = !s.artist && s.picks === null && match(text, artists, true)
+    const artistPrefix =
+      known && text.slice(0, known.end) + (/^\s/.test(text.slice(known.end)) ? ' ' : '')
+    if (known) {
+      s.artist = known.name
+      text = clean(text.slice(known.end))
+    }
+    const hall = match(text, venues)
+    if (hall) {
+      s.venue = hall.name
+      s.city = locations.get(hall.alias)
+      const tail = text.slice(hall.end)
+      const room = tail.match(/^\s*(?:[·・-]\s*)?(?:hall|ホール|[A-Z0-9]+号馆)\s*[A-Z0-9]+/i)?.[0] || ''
+      if (room) s.venue += ' ' + room.trim()
+      text = clean(text.slice(0, hall.start) + ' ' + tail.slice(room.length))
+    }
+    const city = match(text, cities)
+    if (city) {
+      if (s.city && city.name !== s.city) issues.push('城市与场馆不符')
+      s.city = city.name
+      const parenthesized = text[city.start - 1] === '(' && text[city.end] === ')'
+      const before = clean(text.slice(0, city.start - Number(parenthesized)))
+      const divided = /^\s*[/|@]/.test(text.slice(city.end))
+      let after = clean(
+        text
+          .slice(city.end + Number(parenthesized))
+          .replace(/^(?:市|站|公演)(?=$|[\s,，/|@]|[\u3400-\u9fff])/, ''),
+      )
+      // Keep the city in names like 武汉体育中心. A venue can also come
+      // before the performer in a pasted ticket listing.
+      const joinedVenue =
+        /^[\u3400-\u9fff]/.test(text.slice(city.end)) && !/^(?:市|站|公演)/.test(text.slice(city.end))
+      const prefix = joinedVenue ? text.slice(city.start, city.end) : ''
+      const leading = after.match(
+        /^(\S+(?:馆|場|场|館|中心|剧院|劇場|会堂|ホール|アリーナ|ドーム))[\s,，|/]+(.+)$/,
+      )
+      if (
+        !s.venue &&
+        leading &&
+        hallPattern.test(leading[1]) &&
+        (leading[2].includes('\uE000') || match(leading[2], artists, true))
+      ) {
+        s.venue = prefix + leading[1]
+        after = leading[2]
+      } else if (
+        !s.venue &&
+        after &&
+        !after.includes('\uE000') &&
+        (divided || hallPattern.test(after) || (before && titles.length && before.includes('\uE000')))
+      ) {
+        s.venue = (hallPattern.test(after) ? prefix : '') + after.replace(/^\((.*)\)$/, '$1')
+        after = ''
+      }
+      text = clean(before + ' ' + after)
+    }
+    // A quoted title or an explicit divider gives an unlisted artist a safe boundary.
+    const marker = text.indexOf('\uE000')
+    if (marker >= 0) {
+      const left = clean(text.slice(0, marker))
+      let right = clean(text.slice(marker + 1))
+      if (!s.artist) s.artist = artists.get(key(left)) || left
+      // A quoted boundary takes precedence over a partial dictionary hit.
+      if (artistPrefix && left) {
+        s.artist = artistPrefix + left
+      }
+      if (!s.artist && right) {
+        const trailingArtist = match(right, artists, true)
+        if (trailingArtist) {
+          s.artist = trailingArtist.name
+          right = clean(right.slice(trailingArtist.end))
+        }
+      }
+      const suffix = right.match(/^[-–—~]\s*[^-–—~\uE000]+?[-–—~](?=\s|$)/)?.[0]
+      if (suffix) right = clean(right.slice(suffix.length))
+      if (!s.city && right && !right.includes('\uE000')) {
+        if (hallPattern.test(right)) s.venue = right
+        else {
+          const [place, ...extra] = right.split(/[\s/|,，]+/)
+          if (place.length <= 20 && !/^(?:tour|live|extra|final)$/i.test(place)) {
+            s.city = place
+            s.venue = extra.join(' ')
+          }
+        }
+        if (s.venue || s.city) right = ''
+      }
+      if (!s.venue && hallPattern.test(right)) {
+        s.venue = right
+        right = ''
+      }
+      s.title = [...titles, suffix, right.replace(/\uE000/g, '')].filter(Boolean).join(' ').trim()
+    } else {
+      const pieces = text
+        .split(/\s*(?:[|,，\t]| +[-–—] +)\s*/)
+        .map(clean)
+        .filter(Boolean)
+      if (!s.city && pieces.length >= (s.artist ? 2 : 3)) {
+        const place = pieces.pop()
+        if (hallPattern.test(place)) s.venue = place
+        else s.city = place
+      }
+      if (!s.artist) {
+        const first = pieces.shift() || ''
+        const artist = match(first, artists, true)
+        if (artist) {
+          s.artist = artist.name
+          pieces.unshift(clean(first.slice(artist.end)))
+        } else if (!pieces.length && s.picks === null && /\s/.test(first)) {
+          const [a, ...rest] = first.split(/\s+/)
+          s.artist = a
+          pieces.push(rest.join(' '))
+          if (/[a-z]/i.test(a) && rest.some((w) => /[a-z]/i.test(w))) issues.push('请核对艺人和演出名')
+        } else s.artist = first
+      }
+      s.title = pieces.filter(Boolean).join(' ')
+    }
+    if (s.city && s.venue === s.city) s.venue = ''
+    if (s.picks !== null && s.title) {
+      s.artist = clean(s.artist + ' ' + s.title)
+      s.title = ''
+    }
+    if (!s.artist) issues.push('缺艺人')
+    if (!s.city) issues.push('缺城市')
+    if (/[《》「」『』“”"]/.test(text)) issues.push('请核对书名号')
+    if (s.artist.length > 100 || s.title.length > 200 || s.city.length > 40)
+      issues.push('请核对字段长度')
+    return { s, issues, line }
+  }
+}

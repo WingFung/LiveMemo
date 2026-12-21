@@ -2389,3 +2389,164 @@ a#download {
   font-size: 0.78rem;
   margin: 4px 0 8px 36px;
 }
+
+/* Paste and review */
+.paste-sheet {
+  margin-top: 18px;
+}
+.paste-sheet .small {
+  color: var(--theme-ink);
+  padding: 9px 0;
+  font-weight: 600;
+}
+.paste-sheet textarea {
+  padding: 16px 14px;
+  line-height: 1.75;
+  border-radius: 16px;
+  margin: 6px 0 10px;
+  height: clamp(185px, 34dvh, 340px);
+}
+.paste-sheet textarea::placeholder {
+  color: #797b83;
+  font-size: 0.92rem;
+}
+.paste-meta,
+.paste-sheet ul,
+.review-note {
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.7;
+}
+.paste-meta span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.paste-sheet ul {
+  margin: 22px 0;
+  padding-left: 20px;
+}
+.paste-sheet li {
+  margin: 8px 0;
+}
+.paste-sheet li::marker {
+  color: var(--theme-ink);
+}
+.review-summary,
+.review-row,
+.review-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.review-summary {
+  justify-content: space-between;
+  margin: 20px 0 8px;
+}
+.review-summary b {
+  font-size: 1.16rem;
+}
+.review-note {
+  margin-bottom: 8px;
+}
+.review-row {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.review-row > svg {
+  margin: 0 9px;
+  color: var(--muted);
+}
+.review-check {
+  width: 37px;
+  height: 44px;
+  flex: none;
+}
+.review-check svg {
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+}
+.review-check[aria-pressed='true'] svg {
+  background: var(--theme);
+  color: var(--on-theme);
+  border: none;
+}
+.review-info {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  justify-content: space-between;
+}
+.review-info .grow {
+  display: grid;
+  gap: 2px;
+}
+.review-info small {
+  color: var(--theme-ink);
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+.review-info span span,
+.review-info > svg {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.review-info em {
+  font-style: normal;
+  font-size: 0.8rem;
+}
+.review-info em,
+.review-row.pending > svg {
+  color: #a54a17;
+}
+.review-row.muted .review-info {
+  opacity: 0.62;
+}
+.review-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 8px 0 calc(10px + var(--safe));
+}
+.review-footer button {
+  margin: 0;
+}
+.review-source {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+.review-source b {
+  display: block;
+  color: var(--theme-ink);
+}
+#editor summary {
+  font-size: 0.88rem;
+  font-weight: 500;
+  padding: 14px 0;
+  cursor: pointer;
+}
+#editor details {
+  border-bottom: 1px solid var(--line);
+}
+
+.pending-link {
+  padding: 8px 7px 8px 10px;
+  gap: 2px;
+  background: #f9ecdb;
+  color: #914215;
+  border-radius: 10px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.review-summary small {
+  text-align: right;
+}
+.review-summary b {
+  flex: none;
+}

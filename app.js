@@ -187,6 +187,7 @@ function render() {
     s = find(view.id)
 
   if (p === 'restorePage' && !incoming) p = 'backup'
+  if (p === 'edit' && view.index != null && (!review[view.index] || !draft)) p = 'paste'
   if ((p === 'share' && !db.items.length) || (p === 'edit' && view.id && draft?.id !== view.id))
     p = 'home'
   if ((p === 'detail' && !s) || (p === 'edit' && !draft)) p = 'home'
@@ -475,7 +476,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.10')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.11')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -508,7 +509,7 @@ function add() {
     topbar('添加演出') +
     `<h1 class="section">怎样记录这次现场？</h1><p class="notice">已有演出清单？可以一次粘贴多行。</p>` +
     [
-      ['paste', 'ClipboardPaste', '粘贴文字', '批量识别艺人、日期和城市'],
+      ['paste', 'ClipboardPaste', '粘贴文字', '识别艺人、演出名、地点和日期'],
       ['manual', 'Pencil', '手动填写', '从一场演出开始'],
       ['copy', 'Copy', '复制已有记录', '同一巡演，换个城市或日期'],
     ]
@@ -546,25 +547,31 @@ function edit() {
   let s = draft,
     exists = find(s.id),
     festival = !!s.picks
+  const source = view.index != null ? review[view.index] : null
+  const locationFields =
+    field('城市', 'city', s.city, 'required maxlength="40"') +
+    field('场馆', 'venue', s.venue, 'placeholder="场馆待核对"')
   let attr = 'type="date" min="1900-01-01" max="2199-12-31"'
   return (
     topbar(view.index != null ? '核对记录' : exists ? '编辑演出' : '添加演出') +
     `<form id="editor">
+ ${source ? `<div class="review-source"><b>${esc(source.issues?.join(' · ') || '原文')}</b>${esc(source.line)}</div>${locationFields}<details><summary>海报与取景</summary>` : ''}
  <div class="flex"><div id="current" style="width:116px">${cover(s)}</div><div class="grow">${btn('photo', ic('ImagePlus', 18) + ' 更换海报', 'pill')}<input hidden style="display:none" type="file" accept="image/*" id="upload"><p class="notice" id="photoInfo">双指缩放、拖动调整卡片</p></div></div>
- <div id="cropTools">${cropTools()}</div><label>类型<select name="type"><option>演唱会</option><option ${festival ? 'selected' : ''}>音乐节</option></select></label>
+ <div id="cropTools">${cropTools()}</div>${source ? '</details>' : ''}<label>类型<select name="type"><option>演唱会</option><option ${festival ? 'selected' : ''}>音乐节</option></select></label>
  <label><span id="who">${festival ? '音乐节名称' : '艺人'}</span><input required name="artist" maxlength="100" value="${esc(s.artist)}"></label>
  <div id="concert" ${festival ? 'hidden' : ''}>${field('演出名称', 'title', s.title, 'maxlength="200"')}${field('卡片短标题', 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field('想看的艺人，用顿号分隔', 'picks', s.picks?.join('、'))}</div>
  <div class="pair">${field('开始日期', 'start', s.start, attr + ' required')}${exists ? '' : field('连演至（选填）', 'end', s.end, attr)}</div>
- <label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.status || '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<select name="slot">${['', '日场', '夜场'].map((a) => `<option value="${a}" ${s.slot === a ? 'selected' : ''}>${a || '不区分'}</option>`).join('')}</select></label>
- ${field('城市', 'city', s.city, 'required maxlength="40"')}${field('场馆', 'venue', s.venue, 'placeholder="场馆待核对"')}
- <h2>这一场的回忆</h2>
+ <label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<select name="slot">${['', '日场', '夜场'].map((a) => `<option value="${a}" ${s.slot === a ? 'selected' : ''}>${a || '不区分'}</option>`).join('')}</select></label>
+ ${source ? '' : locationFields}
+ ${source ? '<details><summary>补充现场回忆</summary>' : '<h2>这一场的回忆</h2>'}
  ${field('座位', 'seat', s.seat, 'maxlength="100"')}
  <label>评分<select name="rating">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n == s.rating ? 'selected' : ''}>${n ? '★'.repeat(n) : '未评分'}</option>`).join('')}</select></label>
  <label>现场歌单<textarea name="setlist" rows="4">${esc(s.setlist)}</textarea></label>
  <label>感想<textarea name="note" rows="3">${esc(s.note)}</textarea></label>
  <div id="memories">${gallery(s, true)}</div>
  <input id="photos" type="file" hidden multiple accept="image/*" style="display:none">${btn('photos', '添加照片或票根', 'plain')}
+ ${source ? '</details>' : ''}
  <button class="primary">${view.index != null ? '确认记录' : '保存演出'}</button></form>${exists ? btn('delete', '删除这条记录', 'plain red') : ''}`
   )
 }
@@ -613,7 +620,8 @@ async function saveEdit(f) {
   if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
     return toast('请检查日期，连续演出最多 366 天')
   if (view.index != null) {
-    review.splice(view.index, 1, ...separate(s).map((s) => ({ s })))
+    const { line, skip } = review[view.index]
+    review.splice(view.index, 1, ...separate(s).map((s) => ({ s, line, skip })))
     back()
     return
   }
@@ -729,59 +737,80 @@ function setArt(id) {
 }
 function paste() {
   return (
-    topbar('粘贴文字') +
-    `<div class="between section"><b>每行一场演出</b>${btn('example', '填入虚构示例', 'red small')}</div><textarea id="text" rows="12" placeholder="艺人「演出名」城市 06.18">${esc(pasteText)}</textarea><p class="notice">默认年份为 ${db.year}，支持 02.28–03.01 这样的跨日日期，以及日场和夜场。识别后可以逐条核对。</p>${btn('parse', '识别演出', 'primary')}`
+    topbar('粘贴演出清单') +
+    `<section class="paste-sheet">
+      <div class="between"><b>每行一条记录</b>${btn('example', '填入示例', 'small')}</div>
+      <textarea id="text" rows="9" aria-label="演出清单" spellcheck="false" placeholder="艺人《演出名》城市 / 场馆 日期&#10;也支持「演出名」或不加书名号&#10;&#10;潮汐乐队《蓝色时刻》杭州 03.08–09&#10;8月16日 晴空合唱团「晚风」成都 夜场">${esc(pasteText)}</textarea>
+      <div class="between paste-meta"><span>${ic('ShieldCheck', 15)} 仅在本机识别</span><span id="lineCount">${lineCount(pasteText)}</span></div>
+      ${btn('parse', ic('ClipboardPaste', 19) + '识别演出', 'primary')}
+      <ul><li>未写年份时按 ${db.year} 年识别。日期可放在行首或行尾，支持 5.2、5/2、5月2日和完整年月日。</li><li>连续演出会按天拆分。可加「日场」「夜场」区分同一天的演出。</li><li>只写场馆时会尝试匹配城市。识别后可以逐条修改，确认后才会导入。</li></ul>
+    </section>`
   )
 }
-function parse(line) {
-  let t = line.replace(/^\s*\d+[.、)]\s*/, '').trim(),
-    m = t.match(
-      /(\d{1,2})[.\/](\d{1,2})(?:\s*[-~–—至]\s*(?:(\d{1,2})[.\/])?(\d{1,2}))?\s*[（(]?(日场|夜场)?[）)]?$/,
-    )
-  if (!m) return { line }
-  let date = (a, b) => db.year + '-' + pad(a) + '-' + pad(b),
-    start = date(m[1], m[2]),
-    end = m[4] ? date(m[3] || m[1], m[4]) : start
-  if (
-    end < start ||
-    [start, end].some((d) => isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0, 10) !== d)
-  )
-    return { line }
-  let text = t.slice(0, m.index).trim(),
-    g = text.match(/^(.+?)\s*「(.+?)」\s*(.*)$/),
-    slot = m[5] || ''
-  let city = g?.[3].trim()
-  if (!g || !city) return { line }
-  return {
-    s: {
-      ...blank(),
-      status: start <= today() ? '已参加' : '已购票',
-      artist: g[1].trim(),
-      title: g[2],
-      city,
-      start,
-      end,
-      slot,
-    },
-  }
+const textLines = (value) => value.split(/\r\n?|\n/).filter((line) => line.trim())
+const lineCount = (value) => textLines(value).length + ' 行'
+function readList(value) {
+  const read = concertReader(db.year, db.items)
+  return textLines(value).flatMap((line) => {
+    const { s, issues } = read(line)
+    const data = { ...blank(), ...s }
+    if (issues.length) return [{ line, issues, partial: data }]
+    return separate(data).map((s) => ({ s, line }))
+  })
 }
 function checkReview() {
-  let arr = [...db.items]
-  for (let entry of review) {
+  const arr = [...db.items]
+  for (const entry of review) {
     if (!entry.s) continue
-    entry.dup = duplicate(entry.s, arr)
+    entry.dup = !!duplicate(entry.s, arr)
     if (!entry.dup && !entry.skip) arr.push(entry.s)
   }
   return review.filter((e) => e.s && !e.dup && !e.skip)
 }
 function verify() {
-  let valid = checkReview(),
-    dups = review.filter((e) => e.dup).length
+  const valid = checkReview()
+  const missing = review.filter((e) => !e.s).length
+  const dups = review.filter((e) => e.dup).length
+  const missingButton = missing
+    ? btn(
+        'inspect:' + review.findIndex((e) => !e.s),
+        missing + ' 条待补全' + ic('ChevronRight', 14),
+        'pending-link',
+      )
+    : ''
+  const list = review
+    .map(({ s, dup, skip, issues, partial }, i) => {
+      const record = s || partial
+      const date = record.start
+        ? record.start.replaceAll('-', '.') +
+          (record.end && record.end !== record.start ? ' – ' + record.end.replaceAll('-', '.') : '') +
+          (record.slot ? ' · ' + record.slot : '')
+        : '日期待补'
+      const place = [record.city, record.venue].filter(Boolean).join(' · ')
+      const info = record.picks ? ['音乐节', ...record.picks].join(' · ') : record.title
+      const pending = !s
+      const toggle = dup
+        ? ic('Copy', 17)
+        : pending
+          ? ic('CircleAlert', 19)
+          : btn(
+              'include:' + i,
+              ic(skip ? 'Plus' : 'Check', 17),
+              'review-check',
+              `aria-label="选择第 ${i + 1} 场" aria-pressed="${!skip}"`,
+            )
+      const detail = `<span class="grow"><small>${esc(date)}</small><b>${esc(record.artist || '艺人待补')}</b>${info ? '<span>' + esc(info) + '</span>' : ''}<span>${esc(place || '城市待补')}</span>${pending ? '<em>' + esc(issues.join(' · ')) + ' · 点按补全</em>' : dup ? '<em>重复，已跳过</em>' : ''}</span>${ic('ChevronRight', 16)}`
+      return `<div class="review-row ${pending ? 'pending' : dup || skip ? 'muted' : ''}">${toggle}${btn('inspect:' + i, detail, 'review-info')}</div>`
+    })
+    .join('')
   return (
     topbar('确认导入') +
-    `<h2>可导入 ${valid.length} 条</h2><p class="notice">已跳过 ${dups} 条重复记录。点按记录可核对信息。</p>${review.map(({ s, dup, line, skip }, i) => (s ? `<div class="flex">${dup ? '' : btn('include:' + i, ic(skip ? 'Plus' : 'Check', 18), 'pill ' + (skip ? '' : 'on'))}${mini(s, 'inspect:' + i, when(s) + ' · ' + s.city + (dup ? ' · 重复' : !s.venue || s.venue.includes('核对') ? ' · 场馆待核对' : ''))}</div>` : btn('inspect:' + i, esc(line) + ' · 无法识别，点按补全', 'row red'))).join('')}${valid.length ? btn('import', '确认导入 ' + valid.length + ' 条', 'primary') : btn('back', '返回修改文字', 'plain')}`
+    `<div class="review-summary"><b>已选 ${valid.length} 场</b><small>${dups ? dups + ' 场重复' : ''}${missingButton || (!dups ? '点按记录可修改' : '')}</small></div>
+    ${missing ? '<p class="review-note">点「待补全」可查看原文。也可以先导入已选场次。</p>' : ''}
+    ${list}<div class="review-footer">${valid.length ? btn('import', '确认导入 ' + valid.length + ' 场', 'primary') : btn('back', '返回修改文字', 'plain')}</div>`
   )
 }
+
 function confirmBox(t, msg, act) {
   sheet(t, `<p class="notice">${msg}</p>` + btn(act, '确认', 'primary') + btn('close', '取消', 'plain'))
 }
@@ -803,9 +832,12 @@ function pickImage(s) {
 document.addEventListener('input', (e) => {
   const el = e.target
   if (el.id === 'query') $('#results').innerHTML = list(db.items.filter((s) => match(s, el.value)))
-  if (el.id === 'text') pasteText = el.value
+  if (el.id === 'text') {
+    pasteText = el.value
+    $('#lineCount').textContent = lineCount(pasteText)
+  }
   if (el.name === 'start') {
-    if (!find(draft.id) && !draft.status)
+    if (!find(draft.id) && (!draft.status || view.index != null))
       el.form.elements.status.value = el.value <= today() ? '已参加' : '已购票'
     let end = el.form.elements.end
     if (end && (!end.value || end.value < el.value || end.value === draft.start)) end.value = el.value
@@ -1077,15 +1109,17 @@ document.addEventListener('click', async (e) => {
       if (await save('删除 · ' + draft.artist)) go('home', {}, true)
       break
     case 'example':
-      pasteText = '潮汐乐队「蓝色时刻」杭州 03.08–09\n晴空合唱团「晚风」成都 08.16 夜场'
+      if (pasteText.trim()) {
+        $('#text').focus()
+        return toast('请先清空文字再填入示例')
+      }
+      pasteText = '潮汐乐队《蓝色时刻》杭州 03.08–09\n8月16日 晴空合唱团「晚风」成都 夜场'
       $('#text').value = pasteText
+      $('#lineCount').textContent = lineCount(pasteText)
       break
     case 'parse':
-      review = pasteText
-        .split(/\r?\n/)
-        .filter((t) => t.trim())
-        .map(parse)
-        .flatMap((e) => (e.s ? separate(e.s).map((s) => ({ s })) : [e]))
+      pasteText = $('#text').value
+      review = readList(pasteText)
       if (review.length) go('verify')
       else toast('请先输入演出清单')
       break
@@ -1095,7 +1129,7 @@ document.addEventListener('click', async (e) => {
       render()
       break
     case 'inspect':
-      draft = { ...(review[v].s || { ...blank(), title: review[v].line }) }
+      draft = { ...(review[v].s || review[v].partial) }
       go('edit', { index: +v })
       break
     case 'import': {
@@ -1103,10 +1137,18 @@ document.addEventListener('click', async (e) => {
       if (!items.length) break
       db.items.push(...items)
       sort()
+      if (!items.some((s) => yearOf(s) === db.year)) db.year = yearOf(items[0])
       if (await save('批量导入 ' + items.length + ' 场', items.length)) {
-        toast('已导入本机收藏')
+        toast('已导入 ' + items.length + ' 场演出')
         filters = {}
-        go('home', {}, true)
+        pasteText = review
+          .filter((e) => !e.s)
+          .map((e) => e.line)
+          .join('\n')
+        if (pasteText) {
+          review = review.filter((e) => !e.s)
+          go('verify', {}, true)
+        } else go('home', {}, true)
       }
       break
     }

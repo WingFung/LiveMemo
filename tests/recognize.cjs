@@ -1,0 +1,118 @@
+// Run with node --test tests/recognize.cjs. No network or browser required.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const path = require('node:path')
+const source = ['vocabulary.js', 'recognize.js']
+  .map((file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
+  .join('\n')
+const reader = vm.runInNewContext(source + '\nconcertReader')
+const parse = reader(2026)
+function check(line, expected, read = parse) {
+  const { s, issues } = read(line)
+  assert.equal(issues.length, 0, line + ' ' + issues.join())
+  for (const [k, value] of Object.entries(expected))
+    assert.deepEqual(Array.isArray(s[k]) ? [...s[k]] : s[k], value, line + ' ' + k)
+}
+test('quoted names preserve city names, punctuation and dates in the title', () => {
+  for (const [open, close] of ['《》', '「」', '『』', '“”', '""']) {
+    check('2. New Group ' + open + '東京 5.20' + close + ' 上海 / 新剧场 03.08 夜场', {
+      artist: 'New Group',
+      title: '東京 5.20',
+      start: '2026-03-08',
+      city: '上海',
+      venue: '新剧场',
+      slot: '夜场',
+    })
+  }
+})
+test('artist aliases, spaces, city variants and known venues', () => {
+  check('9月7日 Fujii Kaze Summer Days 横滨', { artist: '藤井風', title: 'Summer Days', city: '横浜' })
+  check('Kenshi Yonezu Live 日本武道馆 2026-08-07', {
+    artist: '米津玄師',
+    title: 'Live',
+    city: '東京',
+    venue: '日本武道館',
+  })
+  check('1、King Gnu《夏》首尔 ９／１８', {
+    artist: 'King Gnu',
+    title: '夏',
+    city: '首爾',
+    start: '2026-09-18',
+  })
+  check('東京事変《春》大阪城ホール 6.2', { artist: '東京事変', city: '大阪', venue: '大阪城ホール' })
+  check('7.2 YOASOBI / TOUR / 杭州 / 黄龙体育中心', {
+    title: 'TOUR',
+    city: '杭州',
+    venue: '黄龙体育中心',
+  })
+  check('Adorable《花》東京 6/21', { artist: 'Adorable' })
+})
+test('calendar validation, range rollover, time and numbered rows', () => {
+  check('12/31–1/1 乐队《新年》广州', { start: '2026-12-31', end: '2027-01-01' })
+  check('2028-02-28 至 2028-03-01 上海 乐队《春天》', { start: '2028-02-28', end: '2028-03-01' })
+  check('乐队「巡演」-FINAL- 南京 2026年8月3日19:30', {
+    title: '巡演 -FINAL-',
+    start: '2026-08-03',
+    venue: '',
+  })
+  check('2.18 乐队《春天》成都（日场）', { start: '2026-02-18', slot: '日场' })
+  check('8月3日至5日 乐队「夏」南京', { end: '2026-08-05' })
+  for (const date of ['02.29', '2.30', '13.4', '4/1-3/31', '2.1、2.3', '2026-03-01 至 2029-03-01', '']) {
+    const { s, issues } = parse('乐队《春》上海 ' + date)
+    assert.ok(issues.length, date)
+    assert.equal(s.artist, '乐队')
+    assert.equal(s.city, '上海')
+  }
+})
+test('local history only enriches the current reader and ambiguous venues require review', () => {
+  const example = { artist: 'New Group', city: '示例城', venue: '彩虹剧场' }
+  const input = 'New Group Blue Tour 彩虹剧场 11.20'
+  check(
+    input,
+    { artist: 'New Group', city: '示例城', title: 'Blue Tour', venue: '彩虹剧场' },
+    reader(2026, [example]),
+  )
+  assert.ok(parse(input).issues.length)
+  assert.ok(reader(2026, [example, { ...example, city: '新城' }])(input).issues.length)
+  assert.ok(parse('Ado《夏》大阪 / 東京ドーム 5.1').issues.length)
+})
+test('festival editions do not become dates; absent cities stay blank', () => {
+  const { s, issues } = parse('CDJ 28-29 (Band A、Band B) 12.30')
+  assert.equal(s.artist, 'COUNTDOWN JAPAN 28/29')
+  assert.equal(s.start, '2026-12-30')
+  assert.deepEqual([...s.picks], ['Band A', 'Band B'])
+  assert.equal(s.city, '')
+  assert.ok(issues.includes('缺城市'))
+})
+
+test('explicit fields and times are not mixed into names', () => {
+  check('艺人：New Group 演出名：The Show 日期：6/1 城市：杭州 场馆：黄龙体育中心', {
+    artist: 'New Group',
+    title: 'The Show',
+    city: '杭州',
+    venue: '黄龙体育中心',
+  })
+  check('艺人：新乐队，演出名：大晴天，城市：上海，场馆：大舞台，时间：2026-05-02', {
+    artist: '新乐队',
+    venue: '大舞台',
+  })
+  check('2026年5月20日19:30 《初夏》 周杰伦 上海', { artist: '周杰伦', title: '初夏', venue: '' })
+})
+
+test('ticket listings, city-prefixed venues, and names that extend an alias', () => {
+  check('2026.05.02(周六) 19:30 广州体育馆 新乐队《春》', {
+    artist: '新乐队',
+    city: '广州',
+    venue: '广州体育馆',
+    title: '春',
+  })
+  check('Ado Tribute Band《夏》武汉体育中心 04.30', {
+    artist: 'Ado Tribute Band',
+    title: '夏',
+    city: '武汉',
+    venue: '武汉体育中心',
+  })
+  check('乐队「夜」東京・日本武道館 3.2', { title: '夜', city: '東京', venue: '日本武道館' })
+})
