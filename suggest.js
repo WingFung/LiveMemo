@@ -128,8 +128,10 @@ function attachSuggestions(form, items) {
     const viewport = window.visualViewport
     function position() {
       const rect = input.getBoundingClientRect()
-      const above = rect.top - (viewport?.offsetTop || 0) - 12
-      const below = (viewport?.height || innerHeight) - above - rect.height - 24
+      const top = viewport?.offsetTop || 0
+      const headerBottom = document.querySelector('.save-head')?.getBoundingClientRect().bottom || 0
+      const above = rect.top - Math.max(top, headerBottom) - 12
+      const below = top + (viewport?.height || innerHeight) - rect.bottom - 12
       const up = below < Math.min(208, list.scrollHeight) && above > below
       list.classList.toggle('above', up)
       list.style.maxHeight = Math.max(60, Math.min(246, up ? above : below)) + 'px'

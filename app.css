@@ -549,6 +549,11 @@ body:has(dialog[open]) {
   pointer-events: none;
   z-index: 7;
 }
+body:has(.detail) #toast.saved {
+  top: calc(18px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 8px 16px;
+}
 #toast:empty {
   display: none;
 }
@@ -2607,4 +2612,131 @@ a#download {
 .city-hint {
   color: var(--theme-ink);
   margin-left: 8px;
+}
+
+/* Keep both submit buttons on the same native form and above suggestions. */
+.top.save-head {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  background: var(--bg);
+  margin: calc(-10px - env(safe-area-inset-top)) calc(-1 * var(--pad)) 16px;
+  padding: env(safe-area-inset-top) calc(var(--pad) - 10px) 0;
+  min-height: calc(55px + env(safe-area-inset-top));
+  grid-template-columns: 64px 1fr 64px;
+  border-bottom: 1px solid var(--line);
+}
+.save-top {
+  color: var(--theme-ink);
+  font-weight: 600;
+  padding: 0 10px;
+  min-height: 44px;
+}
+#editor :is(input, select, textarea),
+#memoryEditor :is(input, textarea) {
+  scroll-margin-top: calc(78px + env(safe-area-inset-top));
+}
+.show-status {
+  margin-top: 16px;
+}
+.memory-start {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  margin: 20px 0;
+  background: var(--tint);
+  color: var(--theme-ink);
+  border-radius: 14px;
+  padding: 16px;
+}
+.memory-start small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+.memory-summary .section {
+  margin: 14px 0 6px;
+}
+.edit-memory {
+  color: var(--theme-ink);
+  min-height: 44px;
+  font-size: 0.9rem;
+  gap: 5px;
+  font-weight: 600;
+}
+.memory-summary .red {
+  flex: none;
+}
+.memory-show {
+  gap: 14px;
+  padding: 14px;
+  background: white;
+  border-radius: 15px;
+  border: none;
+}
+.memory-show small {
+  margin-top: 4px;
+}
+.rating {
+  display: flex;
+  align-items: center;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.rating > span {
+  margin-right: 8px;
+}
+.rating button {
+  flex: 1;
+  max-width: 44px;
+  height: 44px;
+  color: #999da3;
+}
+.rating .lit {
+  color: var(--theme-ink);
+}
+.rating .lit svg {
+  fill: currentColor;
+}
+.rating small {
+  margin-left: auto;
+}
+#playlistHint {
+  margin-top: -8px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.playlist.row {
+  background: var(--tint);
+  color: var(--theme-ink);
+  border: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 48px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  gap: 7px;
+}
+.playlist.row svg {
+  color: inherit;
+}
+.playlist.row small {
+  max-width: 45%;
+  font-weight: 400;
+}
+.link-error {
+  color: #ae3123;
+}
+#memories .choices:empty {
+  display: none;
+}
+#memories .choices > div {
+  text-align: center;
+}
+#memories .choices .small {
+  width: 100%;
+  min-height: 38px;
 }

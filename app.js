@@ -30,13 +30,17 @@ const row = (a, k, t, sub = '') =>
   )
 const head = (t) =>
   `<header><h1>${t}</h1><button class="yearpick" data-a="years"><i>${db.year}</i>${ic('ChevronDown', 16)}</button></header>`
-const topbar = (t, right = '') =>
-  `<header class="top">${icon('back', 'ChevronLeft', '返回')}<b>${t}</b><div>${right}</div></header>`
+const topbar = (t, right = '', sticky = false) =>
+  `<header class="top${sticky ? ' save-head' : ''}">${icon('back', 'ChevronLeft', '返回')}<b>${t}</b><div>${right}</div></header>`
+function saveHeader(title, form, label = '保存') {
+  return topbar(title, `<button type="submit" form="${form}" class="save-top">${label}</button>`, true)
+}
 let toastTimer
-function toast(t) {
+function toast(t, saved = false) {
   clearTimeout(toastTimer)
+  $('#toast').classList.toggle('saved', saved)
   $('#toast').textContent = t
-  toastTimer = setTimeout(() => ($('#toast').textContent = ''), 3600)
+  toastTimer = setTimeout(() => ($('#toast').textContent = ''), saved ? 1500 : 3600)
 }
 const pad = (n) => String(n).padStart(2, '0'),
   md = (d) => d.slice(5).replace('-', '.'),
@@ -190,7 +194,7 @@ function render() {
   if (p === 'edit' && view.index != null && (!review[view.index] || !draft)) p = 'paste'
   if ((p === 'share' && !db.items.length) || (p === 'edit' && view.id && draft?.id !== view.id))
     p = 'home'
-  if ((p === 'detail' && !s) || (p === 'edit' && !draft)) p = 'home'
+  if ((['detail', 'memory'].includes(p) && !s) || (p === 'edit' && !draft)) p = 'home'
   let full = ['home', 'add', 'me', 'calendar', 'recap'].includes(p)
   document.body.style.background = p === 'detail' ? s.tint || '#202636' : ''
   $('meta[name=theme-color]').content = document.body.style.background || '#f8f8f6'
@@ -204,6 +208,7 @@ function render() {
     restorePage,
     album,
     detail: () => detail(s),
+    memory: () => memoryEditor(s),
     calendar,
     recap,
     me,
@@ -220,6 +225,8 @@ function render() {
   app.innerHTML =
     `<main class="${p === 'home' ? 'wide' : p === 'detail' ? 'detail' : ''}">${body}</main>` +
     (full ? nav(p) : '')
+  if (p === 'memory' || p === 'edit') toast('')
+  if (p === 'memory') setupMemory($('#memoryEditor'))
   if (p === 'edit') attachSuggestions($('#editor'), db.items)
   window.scrollTo(0, view.y || 0)
   if (p === 'share' && shareList().length) prepareShare()
@@ -362,12 +369,7 @@ function detail(s) {
  ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${when(s)}　周${'日一二三四五六'[new Date(d).getUTCDay()]}</span><b class="red small">${statusOf(s)}</b>`, 'row')}
  ${s.picks ? '<h2>想看的艺人</h2>' + s.picks.map((a) => row('artist:' + a, 'Music2', a)).join('') : others.length > 1 ? row('artist:' + s.artist, 'Tickets', '同一艺人的 ' + others.length + ' 场演出') : ''}
  ${!s.venue || s.venue.includes('核对') ? row('edit:' + s.id, 'CircleAlert', '核对场馆') : ''}
- <div class="between section"><h2>这一场</h2>${btn('edit:' + s.id, ic('Pencil', 15) + ' 记录', 'small')}</div>
- ${s.seat || s.rating ? '<p>' + esc(s.seat) + '　<span class="red">' + '★'.repeat(+s.rating || 0) + '</span></p>' : ''}
- ${s.note ? '<p class="lines">' + esc(s.note) + '</p>' : ''}
- ${s.setlist ? '<details><summary>现场歌单</summary><p class="lines">' + esc(s.setlist) + '</p></details>' : ''}
- ${gallery(s)}
- ${!s.seat && !s.rating && !s.setlist && !s.note && !s.memories?.length ? btn('edit:' + s.id, '添加座位、歌单、感想和票根', 'plain muted') : ''}
+ ${memorySummary(s)}
  ${s.url ? `<a class="row" href="${esc(s.url)}" target="_blank" rel="noreferrer">${ic('Link2', 18)}${esc(s.label)}</a>` : ''}
  ${inTour(s) ? btn('single:' + s.id, ic('Share2', 18) + '制作单场分享图', 'primary') : ''}
  ${btn('home', ic('LayoutGrid', 18) + '返回海报墙', 'dark')}</section>`
@@ -477,7 +479,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.12')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.13')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -554,7 +556,11 @@ function edit() {
     field('场馆', 'venue', s.venue, 'placeholder="选择场馆可自动填入城市"')
   let attr = 'type="date" min="1900-01-01" max="2199-12-31"'
   return (
-    topbar(view.index != null ? '核对记录' : exists ? '编辑演出' : '添加演出') +
+    saveHeader(
+      source ? '核对记录' : exists ? '编辑演出' : '添加演出',
+      'editor',
+      source ? '确认' : '保存',
+    ) +
     `<form id="editor">
  ${source ? `<div class="review-source"><b>${esc(source.issues?.join(' · ') || '原文')}</b>${esc(source.line)}</div>${locationFields}<details><summary>海报与取景</summary>` : ''}
  <div class="flex"><div id="current" style="width:116px">${cover(s)}</div><div class="grow">${btn('photo', ic('ImagePlus', 18) + ' 更换海报', 'pill')}<input hidden style="display:none" type="file" accept="image/*" id="upload"><p class="notice" id="photoInfo">双指缩放、拖动调整卡片</p></div></div>
@@ -563,16 +569,9 @@ function edit() {
  <div id="concert" ${festival ? 'hidden' : ''}>${field('演出名称', 'title', s.title, 'maxlength="200"')}${field('卡片短标题', 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field('想看的艺人，用顿号分隔', 'picks', s.picks?.join('、'))}</div>
  <div class="pair">${field('开始日期', 'start', s.start, attr + ' required')}${exists ? '' : field('连演至（选填）', 'end', s.end, attr)}</div>
- <label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<select name="slot">${['', '日场', '夜场'].map((a) => `<option value="${a}" ${s.slot === a ? 'selected' : ''}>${a || '不区分'}</option>`).join('')}</select></label>
+ <div class="pair show-status"><label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<select name="slot">${['', '日场', '夜场'].map((a) => `<option value="${a}" ${s.slot === a ? 'selected' : ''}>${a || '不区分'}</option>`).join('')}</select></label>
+ </div>
  ${source ? '' : locationFields}
- ${source ? '<details><summary>补充现场回忆</summary>' : '<h2>这一场的回忆</h2>'}
- ${field('座位', 'seat', s.seat, 'maxlength="100"')}
- <label>评分<select name="rating">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n == s.rating ? 'selected' : ''}>${n ? '★'.repeat(n) : '未评分'}</option>`).join('')}</select></label>
- <label>现场歌单<textarea name="setlist" rows="4">${esc(s.setlist)}</textarea></label>
- <label>感想<textarea name="note" rows="3">${esc(s.note)}</textarea></label>
- <div id="memories">${gallery(s, true)}</div>
- <input id="photos" type="file" hidden multiple accept="image/*" style="display:none">${btn('photos', '添加照片或票根', 'plain')}
- ${source ? '</details>' : ''}
  <button class="primary">${view.index != null ? '确认记录' : '保存演出'}</button></form>${exists ? btn('delete', '删除这条记录', 'plain red') : ''}`
   )
 }
@@ -612,10 +611,6 @@ async function saveEdit(f) {
         )
       : null,
     status: v.status,
-    rating: +v.rating,
-    seat: v.seat,
-    note: v.note,
-    setlist: v.setlist,
   }
   if (!s.artist || !s.city) return toast('请填写名称和城市')
   if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
@@ -636,7 +631,7 @@ async function saveEdit(f) {
   filters = {}
   db.year = yearOf(s)
   if (!(await save((existing ? '修改' : '添加') + ' · ' + s.artist, parts.length))) return
-  toast('已保存到本机')
+  toast('已保存到本机', true)
   if (existing && view.year === db.year) back()
   else go('detail', { id: s.id }, true)
 }
@@ -720,13 +715,14 @@ async function readPhoto(file) {
     toast('图片无法读取，请换一张重试')
   }
 }
-async function upload(file, mem = false) {
+async function upload(file, source) {
   const id = await readPhoto(file)
-  if (!id) return
+  if (!id || !source.isConnected) return
   storedMedia.set(id, file)
-  if (mem) {
-    draft.memories = [...(draft.memories || []), id]
-    $('#memories').innerHTML = gallery(draft, true)
+  if (source.id === 'photos') {
+    const record = source.form.record
+    record.memories = [...(record.memories || []), id]
+    $('#memories').innerHTML = gallery(record, true)
   } else setArt(id)
 }
 function setArt(id) {
@@ -857,12 +853,24 @@ document.addEventListener('input', (e) => {
 })
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'upload' || e.target.id === 'photos') {
-    const f = e.target,
-      form = $('#editor .primary')
-    form.disabled = true
-    for (const file of f.files) await upload(file, f.id === 'photos')
-    f.value = ''
-    form.disabled = false
+    const f = e.target
+    const form = f.form
+    if (form.dataset.uploading) return
+    form.dataset.uploading = '1'
+    const controls = [...form.elements].filter(
+      (el) => el.type === 'submit' || el.dataset.a === 'photos' || el.dataset.a === 'photo',
+    )
+    for (const el of controls) el.disabled = true
+    try {
+      for (const file of f.files) {
+        if (!f.isConnected) break
+        await upload(file, f)
+      }
+    } finally {
+      f.value = ''
+      delete form.dataset.uploading
+      for (const el of controls) el.disabled = false
+    }
   }
   if (e.target.id === 'backupFile') {
     const file = e.target.files[0]
@@ -872,7 +880,8 @@ document.addEventListener('change', async (e) => {
 })
 document.addEventListener('submit', async (e) => {
   e.preventDefault()
-  if (busy) return
+  if (busy || e.target.dataset.uploading) return
+  if (e.target.id === 'memoryEditor') await saveMemory(e.target)
   if (e.target.id === 'editor') await saveEdit(e.target)
   if (e.target.id === 'signature') {
     const username = $('#signature input').value.trim()
@@ -1036,6 +1045,9 @@ document.addEventListener('click', async (e) => {
       }
       break
     }
+    case 'memory':
+      go('memory', { id: v })
+      break
     case 'edit':
     case 'manual':
     case 'clone':
@@ -1052,6 +1064,7 @@ document.addEventListener('click', async (e) => {
                 seat: '',
                 rating: 0,
                 setlist: '',
+                playlist: '',
                 note: '',
                 url: '',
                 venue: '',
@@ -1091,10 +1104,12 @@ document.addEventListener('click', async (e) => {
     case 'photos':
       $('#photos').click()
       break
-    case 'forget':
-      draft.memories = draft.memories.filter((_, i) => i !== +v)
-      $('#memories').innerHTML = gallery(draft, true)
+    case 'forget': {
+      const record = el.form.record
+      record.memories = record.memories.filter((_, i) => i !== +v)
+      $('#memories').innerHTML = gallery(record, true)
       break
+    }
     case 'media':
       light(artSrc(v))
       break

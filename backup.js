@@ -96,7 +96,8 @@ function csv() {
       '音乐节艺人',
       '座位',
       '评分',
-      '歌单',
+      '歌单链接',
+      '旧版歌单文字',
       '感想',
     ],
     ...db.items.map((s) => [
@@ -110,7 +111,8 @@ function csv() {
       s.picks?.join('、'),
       s.seat,
       s.rating,
-      s.setlist,
+      playlistData(s).url?.href,
+      playlistData(s).text,
       s.note,
     ]),
   ]
@@ -143,6 +145,14 @@ const encode = (b) =>
     f.onerror = no
     f.readAsDataURL(b)
   })
+function bookPlaylist(s) {
+  const { url, text } = playlistData(s)
+  return (
+    (url
+      ? `<a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">现场歌单 · ${esc(musicPlatform(url))}</a>`
+      : '') + (text ? '<div>' + esc(text) + '</div>' : '')
+  )
+}
 async function book(state) {
   const blobs = {},
     names = unique([
@@ -165,12 +175,12 @@ async function book(state) {
  <main>${cards(a)
    .map(
      (s) =>
-       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${when(s)} · ${esc(s.city)}</p><details><summary>演出详情</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${when(x)}　${statusOf(x)}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div><div>${esc(x.setlist)}</div>${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
+       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${when(s)} · ${esc(s.city)}</p><details><summary>演出详情</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${when(x)}　${statusOf(x)}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div>${bookPlaylist(x)}${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
    )
    .join('')}</main>`
     })
     .join('')
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LiveMemo · ${esc(state.name)}</title><style>body{margin:5%;font:15px/1.6 system-ui;background:#12141a;color:#fff8ed;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,220px),1fr));gap:24px 14px}img{width:100%;border-radius:8px}section>img{aspect-ratio:.88;object-fit:cover}summary,p{color:#ffb199;cursor:pointer}h3{margin:6px 0}div{white-space:pre-wrap}</style><h1>LiveMemo　/　${esc(state.name)}</h1>${content}</html>`
+  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LiveMemo · ${esc(state.name)}</title><style>body{margin:5%;font:15px/1.6 system-ui;background:#12141a;color:#fff8ed;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,220px),1fr));gap:24px 14px}img{width:100%;border-radius:8px}section>img{aspect-ratio:.88;object-fit:cover}summary,p,a{color:#ffb199;cursor:pointer}h3{margin:6px 0}div{white-space:pre-wrap}</style><h1>LiveMemo　/　${esc(state.name)}</h1>${content}</html>`
 }
 async function pack(state, onlyImages) {
   const zip = new JSZip(),
@@ -223,6 +233,7 @@ function verifyState(state) {
   for (const s of [...state.items, ...state.trash]) {
     check(validKey(s.id) && !seen.has(s.id) && (!s.gid || validKey(s.gid)))
     seen.add(s.id)
+    check(s.playlist === undefined || s.playlist === '' || !!playlistURL(s.playlist))
     check([s.note, s.setlist, s.seat, s.label].every((v) => v === undefined || str(v)))
     check(
       [s.artist, s.title, s.short, s.venue, s.city, s.start, s.slot, s.art].every(str) &&
