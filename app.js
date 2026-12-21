@@ -190,6 +190,7 @@ function render() {
   let p = view.page,
     s = find(view.id)
 
+  if (p === 'rank') p = 'recap' // History entries from the old standalone ranking page.
   if (p === 'restorePage' && !incoming) p = 'backup'
   if (p === 'edit' && view.index != null && (!review[view.index] || !draft)) p = 'paste'
   if ((p === 'share' && !db.items.length) || (p === 'edit' && view.id && draft?.id !== view.id))
@@ -217,7 +218,6 @@ function render() {
     paste,
     verify,
     share,
-    rank,
     labels,
     copy: () => topbar('复制已有记录') + list(db.items, 'clone'),
     collection: () => topbar(esc(view.title)) + list(collection(view)),
@@ -393,8 +393,6 @@ function gallery(s, editing = false) {
 function collection(v) {
   return yearItems().filter(
     (s) =>
-      (!v.tour || inTour(s)) &&
-      (!v.past || statusOf(s) === '已参加') &&
       (!v.artist || people(s).includes(v.artist)) &&
       (!v.city || s.city === v.city) &&
       (!v.next || (s.start >= today() && statusOf(s) === '已购票')) &&
@@ -424,7 +422,6 @@ function calendar() {
  <div class="cal">${[...'一二三四五六日'].map((c) => '<small>' + c + '</small>').join('')}${cells}</div><div class="legend"><span class="red">●</span> 已参加　<b>●</b> 其他行程</div></section><h2>本月现场</h2>${items.length ? list(items) : '<p class="notice">这个月还没有记录</p>' + btn('months', '选择其他月份', 'plain')}`
   )
 }
-const scoped = () => yearItems().filter((s) => (view.past ? statusOf(s) === '已参加' : inTour(s)))
 function counts(arr, artist = true) {
   let map = new Map()
   for (let s of arr)
@@ -433,44 +430,122 @@ function counts(arr, artist = true) {
   return [...map].sort((a, b) => b[1] - a[1])
 }
 function recap() {
-  let arr = scoped(),
-    ds = arr.map((s) => s.start),
-    [fav, n] = counts(arr)[0] || [],
-    ms = Array.from({ length: 12 }, (_, i) => ds.filter((d) => month(d) === i + 1).length),
-    max = Math.max(1, ...ms)
+  const shows = yearItems()
+  const artists = counts(shows),
+    cities = counts(shows, false)
+  const months = Array(12).fill(0)
+  for (const show of shows) months[month(show.start) - 1]++
+  const max = Math.max(...months)
+  const peaks = months.flatMap((v, i) => (v === max ? [i + 1] : []))
+  const [first, most] = artists[0] || []
+  const tied = artists.filter(([, n]) => n === most).length
+  const lead = tied > 1 ? tied + ' 组艺人并列' : first
+  const metrics = [
+    [shows.length, '场演出'],
+    [cities.length, '座城市'],
+    [artists.length, '组艺人'],
+  ]
   return (
     head('年度回顾') +
-    `<div class="switch seg">${btn('past:1', '已参加', view.past ? 'on' : '')}${btn('past:0', '含已购票', view.past ? '' : 'on')}</div>
- <section class="stats"><small>MY LIVE TOUR　 /　 ${db.year}</small><div class="metrics">${[arr.length, counts(arr, false).length, counts(arr).length].map((v, i) => `<div><strong>${v}</strong>${['场演出', '座城市', '组艺人'][i]}</div>`).join('')}</div>${fav ? row('artist:' + fav, 'Star', '年度最爱　' + fav, n + ' 场') : ''}</section>
- <div class="between section"><h2>每月演出</h2>${btn('calendar', '查看日历 ' + ic('ChevronRight', 15), 'small')}</div>
- <div class="chart">${ms.map((v, i) => btn('calendar:' + (i + 1), `<b>${v || ''}</b><span style="height:${Math.max(2, (96 * v) / max)}px;${v ? '' : 'background:#e4e3e0'}"></span><small>${i + 1}</small>`, v === max ? 'peak' : '')).join('')}</div>
- ${ds.length ? `<p class="notice">${ms.indexOf(max) + 1} 月的现场最密集，共有 ${max} 场演出。</p>` : ''}
- ${row('rank', 'MapPin', '城市与艺人排行')}${arr.length ? btn('share', ic('Share2', 19) + '制作分享图', 'primary') : ''}`
+    `
+    <section class="stats recap-stats">
+      <div class="between">
+        <small>MY LIVE TOUR　/　${db.year}</small>
+        ${shows.some(inTour) ? btn('share', ic('Share2', 15) + '制作分享图', 'home-share') : ''}
+      </div>
+      <div class="metrics">${metrics.map(([n, label]) => `<div><strong>${n}</strong>${label}</div>`).join('')}</div>
+      ${first ? row('leader', 'Star', '场次最多　' + lead, most + ' 场') : ''}
+    </section>` +
+    (shows.length
+      ? `
+    <div class="between section"><h2>每月演出</h2>${btn('calendar', '查看日历 ' + ic('ChevronRight', 15), 'small')}</div>
+    <div class="chart">${months.map((v, i) => btn('calendar:' + (i + 1), `<b>${v || ''}</b><span style="height:${Math.max(2, (96 * v) / max)}px;${v ? '' : 'background:#e4e3e0'}"></span><small>${i + 1}</small>`, v === max ? 'peak' : '', `aria-label="${i + 1} 月，${v} 场演出"`)).join('')}</div>
+    ${peaks.length === 1 ? `<p class="notice">${peaks[0]} 月的演出最密集，共有 ${max} 场。</p>` : ''}
+    <section id="ranking">${ranking(artists, cities)}</section>`
+      : `<p class="notice center">${db.year} 年还没有演出记录。</p>${btn('add', '添加演出', 'plain')}`)
   )
 }
-function rank() {
-  return (
-    topbar('城市与艺人') +
-    [true, false]
-      .map((a) => {
-        let pairs = counts(scoped(), a)
-        return (
-          '<h2>' +
-          (a ? '艺人 · 观看场次' : '城市 · 场次') +
-          '</h2>' +
-          pairs
-            .map(([k, v]) =>
-              btn(
-                (a ? 'artist:' : 'city:') + k,
-                `<div class="grow">${esc(k)}<div class="barline"><div style="width:${(100 * v) / pairs[0][1]}%"></div></div></div>${v} ${a ? '场' : '次'}${ic('ChevronRight', 16)}`,
-                'row',
-              ),
-            )
-            .join('')
-        )
-      })
-      .join('')
-  )
+
+const rankLimit = 5
+function ranking(artists, cities) {
+  const city = view.rankBy === 'city'
+  const pairs = city ? cities : artists
+  const shown = view.rankAll ? pairs : pairs.slice(0, rankLimit)
+  const segment = (key, label) => {
+    const active = key === (view.rankBy || 'artist')
+    return btn(
+      'rankBy:' + key,
+      label,
+      active ? 'on' : '',
+      `aria-pressed="${active}" aria-controls="rankRows"`,
+    )
+  }
+  let place = 0
+  const rows = shown
+    .map(([name, n], i) => {
+      if (!i || n !== pairs[i - 1][1]) place = i + 1
+      const open = view.openRanks?.includes(name) || false
+      const content = `<span class="rank-position${place === 1 ? ' leading' : ''}">${pad(place)}</span>
+      <span class="grow">${esc(name)}<span class="barline"><span style="width:${(100 * n) / pairs[0][1]}%"></span></span></span>
+      <b>${n} 场</b>${ic('ChevronDown', 16)}`
+      return (
+        btn(
+          'rankEntry:' + name,
+          content,
+          'rank-entry',
+          `aria-expanded="${open}" aria-controls="rank-${i}"`,
+        ) +
+        `<div id="rank-${i}" class="rank-shows" ${open ? '' : 'hidden'}>${open ? rankShows(name) : ''}</div>`
+      )
+    })
+    .join('')
+  return `<div class="between section">
+      <h2>年度排行</h2>
+      <div class="switch" role="group" aria-label="排行方式">${segment('artist', '艺人')}${segment('city', '城市')}</div>
+    </div>
+    <div id="rankRows">${rows || '<p class="notice">还没有记录艺人，可在音乐节详情里补充。</p>'}</div>
+    ${pairs.length > rankLimit ? btn('rankAll', (view.rankAll ? '收起' : '展开全部 ' + pairs.length + (city ? ' 座城市' : ' 组艺人')) + ic('ChevronDown', 16), 'rank-more', `aria-expanded="${!!view.rankAll}" aria-controls="rankRows"`) : ''}`
+}
+
+function rankShows(name) {
+  const city = view.rankBy === 'city'
+  return collection(city ? { city: name } : { artist: name })
+    .map((s) =>
+      mini(s, 'detail:' + s.id, [when(s), city ? '' : s.city, statusOf(s)].filter(Boolean).join(' · ')),
+    )
+    .join('')
+}
+
+function toggleRankEntry(entry, name) {
+  const panel = entry.nextElementSibling
+  const active = new Set(view.openRanks)
+  if (panel.hidden) active.add(name)
+  else active.delete(name)
+  view.openRanks = [...active]
+  panel.hidden = !panel.hidden
+  entry.setAttribute('aria-expanded', !panel.hidden)
+  panel.innerHTML = panel.hidden ? '' : rankShows(name)
+}
+function updateRanking(action, value) {
+  const section = $('#ranking')
+  if (!section) return
+  if (action === 'rankAll') {
+    view.rankAll = !view.rankAll
+  } else {
+    if (action === 'rankBy' && value === (view.rankBy || 'artist')) return
+    view.rankBy = action === 'leader' ? 'artist' : value
+    view.rankAll = false
+    view.openRanks = []
+  }
+  const shows = yearItems(),
+    artists = counts(shows)
+  if (action === 'leader' && artists.length && artists[0][1] !== artists[1]?.[1])
+    view.openRanks = [artists[0][0]]
+  section.innerHTML = ranking(artists, counts(shows, false))
+  const target = section.querySelector(action === 'rankAll' ? '.rank-more' : '.switch .on')
+  target?.focus({ preventScroll: true })
+  if (action === 'leader' || (action === 'rankAll' && !view.rankAll))
+    section.scrollIntoView({ block: 'start' })
 }
 function me() {
   const count = yearItems().length
@@ -479,7 +554,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.13.1')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -897,8 +972,10 @@ document.addEventListener('submit', async (e) => {
 async function chooseYear(y) {
   db.year = y
   filters = {}
-  if (await save())
-    go(['home', 'recap', 'calendar', 'me'].includes(view.page) ? view.page : 'home', {}, true)
+  if (await save()) {
+    const page = ['home', 'recap', 'calendar', 'me'].includes(view.page) ? view.page : 'home'
+    go(page, page === 'recap' ? { rankBy: view.rankBy } : {}, true)
+  }
 }
 function yearSheet() {
   let opts = unique([
@@ -991,8 +1068,6 @@ document.addEventListener('click', async (e) => {
       go('collection', {
         title: v || (a === 'next' ? '即将到来' : '需要核对'),
         [a]: v || true,
-        past: view.past,
-        tour: ['rank', 'recap'].includes(view.page),
       })
       break
     case 'month':
@@ -1014,11 +1089,13 @@ document.addEventListener('click', async (e) => {
         : go('collection', { date: v, title: md(v) })
       break
     }
-    case 'rank':
-      go(a, { past: view.past })
+    case 'rankEntry':
+      toggleRankEntry(el, v)
       break
-    case 'past':
-      go('recap', { past: v === '1' }, true)
+    case 'leader':
+    case 'rankBy':
+    case 'rankAll':
+      updateRanking(a, v)
       break
     case 'add':
     case 'me':
@@ -1041,7 +1118,7 @@ document.addEventListener('click', async (e) => {
           .map((s) => s.id)
         go('share', { ids })
       } else {
-        go('share', { past: !!view.past })
+        go('share')
       }
       break
     }

@@ -780,7 +780,8 @@ dialog .controls {
 .stats .row svg:first-child {
   color: var(--glow);
 }
-.stats > small {
+.stats > small,
+.recap-stats .between small {
   font:
     0.78rem Menlo,
     monospace;
@@ -854,16 +855,116 @@ dialog .controls {
   margin: 18px 0;
   line-height: 1.7;
 }
-.barline {
-  height: 6px;
+.recap-stats {
+  margin-top: 10px;
+  padding-top: 14px;
+}
+.recap-stats .between {
+  min-height: 36px;
+}
+.recap-stats .home-share {
+  margin: 0;
+  gap: 6px;
+}
+.recap-stats .home-share svg {
+  color: inherit;
+}
+.recap-stats .metrics:last-child {
+  border-bottom: none;
+  padding-bottom: 13px;
+}
+#ranking {
+  scroll-margin-top: calc(10px + env(safe-area-inset-top));
+}
+#ranking .switch {
+  width: min(52%, 174px);
+  padding: 4px;
+}
+#ranking .switch button {
+  min-height: 36px;
+}
+#ranking .switch .on {
+  color: var(--theme-ink);
+}
+#rankRows {
+  padding: 0 14px;
+  border-radius: 16px;
+  background: white;
+}
+.rank-entry {
+  width: 100%;
+  min-height: 66px;
+  gap: 10px;
+  text-align: left;
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+.rank-entry:not(:first-child) {
+  border-top: 1px solid var(--soft);
+}
+.rank-entry b {
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rank-position {
+  color: var(--muted);
+  font:
+    500 0.82rem Menlo,
+    monospace;
+}
+.rank-position.leading {
+  color: var(--theme-ink);
+  font-weight: bold;
+}
+.rank-entry svg {
+  color: var(--muted);
+}
+#ranking [aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.rank-entry .grow {
+  padding: 12px 0;
+  line-height: 1.45;
+}
+.barline,
+.barline span {
+  display: block;
+  height: 5px;
   border-radius: 4px;
-  background: #ecebe8;
+  background: var(--soft);
+}
+.barline {
   margin-top: 7px;
 }
-.barline div {
-  height: 100%;
-  border-radius: inherit;
+.barline span {
   background: var(--theme);
+}
+.rank-shows {
+  margin-bottom: 12px;
+  padding: 0 10px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.rank-shows .mini {
+  font-size: 0.87rem;
+}
+.rank-shows .mini:last-child {
+  border: none;
+}
+.rank-shows .mini .cover {
+  width: 42px;
+}
+.rank-shows .mini small {
+  font-size: 0.78rem;
+}
+.rank-more {
+  width: 100%;
+  gap: 4px;
+  min-height: 48px;
+  font-size: 0.88rem;
+  color: var(--theme-ink);
+  font-weight: 600;
 }
 .shareimg {
   display: block;
