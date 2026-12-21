@@ -630,9 +630,6 @@ select {
   display: block;
   margin-top: 6px;
 }
-.action.dark small {
-  color: #ccc;
-}
 .action > span:first-child {
   display: grid;
   place-items: center;
@@ -642,11 +639,16 @@ select {
   background: var(--tint);
   color: var(--theme-ink);
 }
-.action.dark > span:first-child {
-  background: #ffffff1f;
-  color: var(--glow);
-}
 @media (max-width: 365px) {
+  .action {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .action > span:first-child {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
   .hero small {
     margin-left: 0;
   }

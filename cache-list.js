@@ -1,4 +1,4 @@
-const CACHE_ID = 'lm-offline-1.13.0'
+const CACHE_ID = 'lm-offline-1.13.1'
 const CACHE_LIST = [
   'index.html', 'manifest.webmanifest', 'app.css', 'app.js', 'memory.js', 'backup.js',
   'cache-list.js', 'icon-180.png', 'icon-192.png', 'icon-512.png',
