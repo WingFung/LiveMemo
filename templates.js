@@ -62,7 +62,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     [opts.noCity ? '' : s.city, opts.showVenue ? s.venue : ''].filter(Boolean).join(' · ')
   const picks = (s) => unique(s.members.flatMap((m) => m.picks || []))
   const caption = (s) => (picks(s).length ? picks(s).join('  /  ') : sub(s))
-  const custom = (s) => db.labels[s.id]
+  const custom = (s) => shareAlias(s, layout)
   const name = (s) => custom(s) || s.artist
   const subtitle = (s) => (custom(s) && !s.picks ? '' : caption(s))
   const span = opts.noDate ? '' : unique([md(shows[0].start), md(shows.at(-1).start)]).join(' — ')
@@ -617,15 +617,20 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       ratio = step / 250
     const start = classic ? 111 : film ? 162 + 22 * ratio : 164
     const rowHeight = film ? 363 : 328
-    size(start + 169 + rowHeight * rows * ratio)
+    const signed = style.heading === 'credit'
+    size(start + (style.bar === 'none' ? 18 : 169) + rowHeight * rows * ratio)
     const black = film ? '#1f1d19' : dream ? '#513455' : '#101013',
       paper = '#fff8ed',
       accent = lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
       fg = lightText || paper
     const headerInk = dream || film ? darkText || black : fg
     const headerAccent = dream ? darkAccent || '#a43570' : film ? darkAccent || '#af451b' : accent
-    const footerFill = dream ? '#fffbff' : film ? black : rock ? '#ff5036' : paper
-    const footerInk = film ? paper : black
+    const [
+      ,
+      footerFill = dream ? '#fffbff' : film ? black : rock ? '#ff5036' : paper,
+      footerInk = film ? paper : black,
+      footerMark = rock ? black : dream ? '#c1598b' : coral,
+    ] = wallBars[style.bar]
     rect(0, 0, W, H, film ? '#eee7d6' : black)
     if (classic) {
       text(title, 48, 72, 43, 335, fg)
@@ -720,7 +725,11 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     c.save()
     c.translate(0, classic ? 0 : film ? 37 : 19)
     const [fav, n] = artists[0] || []
-    if (fav && n > 1 && n !== artists[1]?.[1]) {
+    if (signed) {
+      text(signature, 823, 69, 32, 206, headerInk, 'right', 'bold')
+      line(845, 43, 845, 74, headerInk + '65', 2)
+      brand(865, 43, headerInk, headerAccent)
+    } else if (style.heading === 'favorite' && fav && n > 1 && n !== artists[1]?.[1]) {
       const tours = new Map()
       for (const s of shows.filter((s) => people(s).includes(fav))) {
         const t = s.title.match(/「(.+?)」/)?.[1] || s.short || s.title || s.artist
@@ -738,11 +747,11 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         headerInk,
         'right',
       )
-    } else label('LIVE ARCHIVE', 1031, 70, 26, 418, headerInk, 'right')
+    } else if (style.heading === 'favorite') label('LIVE ARCHIVE', 1031, 70, 26, 418, headerInk, 'right')
     c.restore()
     for (const [i, s] of groups.entries()) {
       if (cancelled()) return
-      const ref = !view.illustrated && (db.covers[s.id] || s.members.find((m) => m.art)?.art)
+      const ref = !view.illustrated && wallSource(s)
       const url = ref && artSrc(ref)
       let img
       if (url) {
@@ -754,8 +763,8 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
           img = null
         }
       }
-      const w = 232,
-        h = 256
+      const w = wallWidth,
+        h = wallHeight
       c.save()
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - groups.length) * step) / 2 : 0
@@ -772,17 +781,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       rect(0, 0, w, h, s.tint || '#30344a', dream ? 10 : classic ? 5 : 0)
       c.clip()
       if (img) {
-        const crop = db.covers[s.id] ? null : s.members.find((m) => m.art === ref)?.crop
-        const z = (crop?.fit ? Math.min : Math.max)(w / img.width, h / img.height) * (crop?.z || 1)
-        const iw = z * img.width,
-          ih = z * img.height
-        c.drawImage(
-          img,
-          (w - iw) * (crop ? crop.x / 100 : 0.5),
-          (h - ih) * (crop ? crop.y / 100 : 0.5),
-          iw,
-          ih,
-        )
+        drawWallImage(c, img, wallPosition(s, ref))
       } else sleeve(s, i)
       if (picks(s).length) {
         if (!img) rect(0, 182, w, 74, '#182337')
@@ -803,7 +802,9 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text(place(s), w - edge, 305, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
       c.restore()
     }
+    if (style.bar === 'none') return
     const y = H - 136
+    const right = signed ? 1007 : 823
     rect(48, y, 984, 111, footerFill, dream ? 32 : rock ? 0 : 9)
     label(
       'TOUR STOPS' + (span ? '   /   ' + span : ''),
@@ -813,15 +814,23 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       424,
       footerInk,
     )
-    if (shows.length > 1)
-      text(shows.length + ' 场演出', 823, y + (opts.noCity ? 65 : 40), 22, 180, footerInk, 'right')
-    if (!opts.noCity) text(cities.join('　✦　'), 73, y + 84, 23, 751, footerInk)
+    text(
+      shows.length + ' 场演出',
+      right,
+      y + (opts.noCity ? 65 : 40),
+      22,
+      right - 519,
+      footerInk,
+      'right',
+    )
+    if (!opts.noCity) text(cities.join('　✦　'), 73, y + 84, 23, right - 73, footerInk)
+    if (signed) return
     for (let j = 6; j < 109; j += 10) rect(849, y + j, 1, 5, footerInk + '77')
     text(signature, 940, y + 50, 26, 146, footerInk, 'center', 'bold')
     c.save()
     c.translate(878, y + 62)
     c.scale(0.78, 0.78)
-    brand(0, 0, footerInk, rock ? black : dream ? '#c1598b' : coral)
+    brand(0, 0, footerInk, footerMark)
     c.restore()
   }
   try {

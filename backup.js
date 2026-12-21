@@ -243,6 +243,25 @@ function verifyState(state) {
     check(!s.url || (str(s.url) && /^https?:\/\//i.test(s.url)))
     check(s.picks === null || (Array.isArray(s.picks) && s.picks.every(str)))
     check(!s.art || validKey(s.art))
+    if (s.shareLabels !== undefined) {
+      check(
+        s.shareLabels &&
+          Object.getPrototypeOf(s.shareLabels) === Object.prototype &&
+          Object.entries(s.shareLabels).every(([k, v]) => Object.hasOwn(styles, k) && str(v)),
+      )
+    }
+    if (s.wallCrop !== undefined) {
+      const frame = s.wallCrop
+      check(
+        frame &&
+          validKey(frame.ref) &&
+          typeof frame.fit === 'boolean' &&
+          [frame.x, frame.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 100) &&
+          Number.isFinite(frame.z) &&
+          frame.z >= 1 &&
+          frame.z <= 3,
+      )
+    }
     check(!s.rating || (Number.isInteger(s.rating) && s.rating >= 0 && s.rating <= 5))
     check(
       !s.crop ||

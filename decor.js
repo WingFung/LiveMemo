@@ -17,12 +17,26 @@ const ticketSwatches = [
   ['藤紫', '#d8c6fc', '#ffc9de'],
   ['夜蓝', '#1d3460', '#513767'],
 ]
+const wallHeadings = { favorite: '年度最爱', credit: '署名与应用', blank: '留白' }
+const wallBars = {
+  theme: ['随主题'],
+  ivory: ['米白', '#fff7e8', '#29221d', '#cd482a'],
+  ink: ['墨黑', '#20232c', '#fff7e9', '#ff9d70'],
+  ice: ['雾蓝', '#cbdffc', '#142f59', '#3155a2'],
+  rose: ['樱粉', '#ffd5e2', '#552541', '#a23963'],
+  none: ['隐藏'],
+}
 const decorLabels = { wall: '风格', tickets: '票色', journal: '贴图' }
 function decoration(layout, raw) {
   const pick = (options, value, fallback) =>
     typeof value === 'string' && Object.hasOwn(options, value) ? value : fallback
   const hex = (v, fallback) => (typeof v === 'string' && /^#[\da-f]{6}$/i.test(v) ? v : fallback)
-  if (layout === 'wall') return { look: pick(wallLooks, raw?.look, 'classic') }
+  if (layout === 'wall')
+    return {
+      look: pick(wallLooks, raw?.look, 'classic'),
+      heading: pick(wallHeadings, raw?.heading, 'favorite'),
+      bar: pick(wallBars, raw?.bar, 'theme'),
+    }
   if (layout === 'tickets')
     return {
       stock: hex(raw?.stock, ticketSwatches[0][1]),

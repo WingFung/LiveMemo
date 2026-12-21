@@ -424,7 +424,7 @@ function me() {
     `<div class="flex profile"><div class="avatar">${esc([...db.name][0] || '我')}</div><div><h1>${esc(db.name)}</h1><small>${db.year}　 /　 ${count} 场演出</small></div></div>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.4')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.5')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -734,7 +734,7 @@ function verify() {
 function confirmBox(t, msg, act) {
   sheet(t, `<p class="notice">${msg}</p>` + btn(act, '确认', 'primary') + btn('close', '取消', 'plain'))
 }
-function pickImage(s, mode) {
+function pickImage(s) {
   let arts = unique([s.art, ...db.items.filter((x) => x.artist === s.artist).map((x) => x.art)]).filter(
     Boolean,
   )
@@ -745,10 +745,8 @@ function pickImage(s, mode) {
   ])
   sheet(
     '更换海报',
-    `<div class="choices">${arts.map((a) => btn(mode + ':' + a, cover({ ...s, art: a, photo: null }), a === (mode === 'sharepic' ? db.covers[s.id] || s.art : s.art) ? 'on' : '', `aria-label="${a}"`)).join('')}</div>` +
-      (mode === 'setpic'
-        ? btn('upload', '从相册选择', 'primary')
-        : btn('sharepic:', '使用原海报', 'plain')),
+    `<div class="choices">${arts.map((a) => btn('setpic:' + a, cover({ ...s, art: a, photo: null }), a === s.art ? 'on' : '', `aria-label="${a}"`)).join('')}</div>` +
+      btn('upload', '从相册选择', 'primary'),
   )
 }
 document.addEventListener('input', (e) => {
@@ -797,13 +795,7 @@ document.addEventListener('submit', async (e) => {
     await save('修改署名')
     render()
   }
-  if (e.target.id === 'labels') {
-    for (let [id, v] of new FormData(e.target)) {
-      if (v.trim() && v.trim() !== shareName(find(id))) db.labels[id] = v.trim()
-      else delete db.labels[id]
-    }
-    if (await save('修改分享图名称')) back()
-  }
+  if (e.target.id === 'labels') await saveLabels(e.target)
   if (e.target.id === 'yearForm') chooseYear(+e.target.elements.y.value)
 })
 async function chooseYear(y) {
@@ -940,7 +932,18 @@ document.addEventListener('click', async (e) => {
       go(a)
       break
     case 'labels':
-      go(a, { ids: view.page === 'share' ? shareList().map((s) => s.id) : null })
+      if (view.page === 'share')
+        go('labels', { layout: currentLayout(shareList()), ids: shareList().map((s) => s.id) })
+      else
+        sheet(
+          '选择要编辑的模板',
+          Object.entries(styles)
+            .map(([k, [title]]) => row('editAliases:' + k, 'Pencil', title))
+            .join(''),
+        )
+      break
+    case 'editAliases':
+      if (Object.hasOwn(styles, v)) go('labels', { layout: v })
       break
     case 'single':
       go('share', { ids: [v] })
@@ -972,10 +975,14 @@ document.addEventListener('click', async (e) => {
                 end: '',
               }
             : { ...s }
+      if (a === 'clone') {
+        delete draft.wallCrop
+        delete draft.shareLabels
+      }
       go('edit', { id: draft.id })
       break
     case 'photo':
-      pickImage(draft, 'setpic')
+      pickImage(draft)
       break
     case 'upload':
       modal.close()
