@@ -1,9 +1,56 @@
 'use strict'
 
+// Keep only supported values, including when reading an older ZIP.
+const typefaces = {
+  system: '"Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans", sans-serif',
+  book: 'Georgia, "Songti SC", "Hiragino Mincho ProN", "Noto Serif CJK SC", serif',
+  code: 'Menlo, "Courier New", "PingFang SC", monospace',
+}
+const colorSets = {
+  original: ['原色'],
+  ocean: ['海蓝', '#102952', '#1654aa', '#f4f8ff', '#99cfff'],
+  forest: ['青松', '#0b3431', '#006957', '#ecfff4', '#7be3bb'],
+  plum: ['莓紫', '#411536', '#922656', '#ffeff9', '#ffafd4'],
+  mono: ['黑白', '#141414', '#373737', '#ffffff', '#d5d5d5'],
+}
+function posterStyle(layout, raw = db.options.typography?.[layout]) {
+  return {
+    columns: [1, 2, 3, 4, 5, 6].includes(raw?.columns) ? raw.columns : 0,
+    size: [88, 100, 112].includes(raw?.size) ? raw.size : 100,
+    face: typeof raw?.face === 'string' && Object.hasOwn(typefaces, raw.face) ? raw.face : 'system',
+    weight: ['normal', 'strong'].includes(raw?.weight) ? raw.weight : 'auto',
+    palette:
+      typeof raw?.palette === 'string' && Object.hasOwn(colorSets, raw.palette)
+        ? raw.palette
+        : 'original',
+  }
+}
+function columnPlan(layout, shows, style) {
+  const n = layout === 'tickets' ? shows.length : cards(shows).length
+  let auto = 1,
+    max = 1
+  if (layout === 'tickets') {
+    auto = n >= 21 ? 3 : n >= 7 ? 2 : 1
+    max = n >= 9 ? 3 : n >= 4 ? 2 : 1
+  } else if (layout === 'journal') {
+    auto = n >= 37 ? 3 : n >= 13 ? 2 : 1
+    max = n >= 15 ? 3 : n >= 6 ? 2 : 1
+  } else if (layout === 'wall') {
+    max = Math.min(6, n)
+    auto = Math.min(max, Math.ceil(Math.sqrt(n * 0.78)))
+  }
+  const first = layout === 'wall' && n > 1 ? 2 : 1
+  const choices = Array.from({ length: max - first + 1 }, (_, i) => first + i)
+  return { choices, auto, cols: choices.includes(style.columns) ? style.columns : auto }
+}
+
 // Logical dimensions are independent of device pixels.
-async function renderPoster(shows, layout, cancelled = () => false) {
+async function renderPoster(shows, layout, cancelled = () => false, style = posterStyle(layout)) {
   const groups = cards(shows)
   const opts = { ...db.options }
+  const { cols } = columnPlan(layout, shows, style)
+  const zoom = style.size / 100
+  const [, darkText, darkAccent, lightText, lightAccent] = colorSets[style.palette]
   const title = opts.title || 'MY LIVE TOUR',
     year = String(db.year)
   const cities = unique(shows.map((s) => s.city))
@@ -27,16 +74,17 @@ async function renderPoster(shows, layout, cancelled = () => false) {
   const W = 1080
   const canvas = document.createElement('canvas'),
     c = canvas.getContext('2d')
-  const sans = '"Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans", sans-serif'
-  const mono = 'Menlo, "Courier New", monospace',
-    serif = 'Georgia, "Times New Roman", serif'
+  const sans = typefaces[style.face]
+  const mono = style.face === 'system' ? typefaces.code : sans,
+    serif = style.face === 'system' ? 'Georgia, "Times New Roman", serif' : sans
   const cream = '#fff4dc',
-    ink = '#15172a',
     coral = '#ff5e35'
-  let H
+  let H, outputSize
   function size(h) {
     H = Math.ceil(h)
-    const scale = Math.min(2, Math.sqrt(13000000 / (H * W)), 7800 / H)
+    const fullScale = Math.min(2, Math.sqrt(13000000 / (H * W)), 7800 / H)
+    outputSize = { width: Math.round(W * fullScale), height: Math.round(H * fullScale) }
+    const scale = view.format ? Math.min(1, fullScale) : fullScale
     canvas.width = Math.round(W * scale)
     canvas.height = Math.round(H * scale)
     c.scale(scale, scale)
@@ -68,10 +116,24 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     return g
   }
   function font(size, weight, family) {
+    if (style.weight === 'strong') weight = 'bold'
+    if (style.weight === 'normal') weight = 'normal'
     c.font = weight + ' ' + size + 'px ' + family
   }
-  function text(value, x, y, px, max, color, align = 'left', weight = '600', family = sans) {
-    if (!value) return
+  function text(
+    value,
+    x,
+    y,
+    px,
+    max,
+    color,
+    align = 'left',
+    weight = '600',
+    family = sans,
+    scaleType = true,
+  ) {
+    if (!value || max <= 0) return
+    if (scaleType) px *= zoom
     font(px, weight, family)
     const w = c.measureText(value).width
     if (w > max) font(Math.max(px * 0.72, (px * max) / w), weight, family)
@@ -124,7 +186,7 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     c.lineWidth = 4
     c.lineCap = 'round'
     c.stroke(new Path2D('M3 17l2-7m3 12L13 4m0 22L19 5m0 17 4-14m1 11 2-7'))
-    text('LiveMemo', 39, 23, 25, 129, color, 'left', 'bold')
+    text('LiveMemo', 39, 23, 25, 129, color, 'left', 'bold', typefaces.system, false)
     c.restore()
   }
   function footer(color, accent) {
@@ -200,10 +262,10 @@ async function renderPoster(shows, layout, cancelled = () => false) {
       }
     }
     const dark = !print && !note
-    const fg = dark ? '#fffdf7' : '#1c2023'
-    const secondary = dark ? '#dedfdf' : '#494b4d'
+    const fg = dark ? lightText || '#fffdf7' : darkText || '#1c2023'
+    const secondary = dark ? lightText || '#dedfdf' : darkText || '#494b4d'
     const lineColor = dark ? '#ffffff55' : '#1c20234d'
-    const spot = dark ? accent : '#c24424'
+    const spot = dark ? lightAccent || accent : darkAccent || '#c24424'
     const left = print ? 86 : 56,
       width = W - 2 * left
     const maxImgHeight = print ? 1290 : 1510
@@ -215,6 +277,8 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     // Wrap text with measured glyph widths instead of horizontally compressing the type.
     function wrap(value, limit, px, weight, minimum) {
       if (!value) return { lines: [], px: 0, h: 0 }
+      px *= zoom
+      minimum *= zoom
       font(px, weight, sans)
       const measure = (t) => c.measureText(t).width
       const size = Math.max(
@@ -246,7 +310,7 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     }
     function block(obj, x, y, len, color, align = 'left') {
       obj.lines.forEach((t, i) =>
-        text(t, x, y + obj.px + i * obj.leading, obj.px, len, color, align, obj.weight),
+        text(t, x, y + obj.px + i * obj.leading, obj.px, len, color, align, obj.weight, sans, false),
       )
     }
     const head = wrap(artist, width, note ? 106 : 78, 'bold', note ? 63 : 51)
@@ -291,7 +355,7 @@ async function renderPoster(shows, layout, cancelled = () => false) {
       const y = ruleY + 88
       if (!opts.noDate) {
         label(year + '   /   ' + weekday, left, y, 46, width, fg)
-        text(day + slot, left, y + 231, 240, width, spot, 'left', 'bold')
+        text(day + slot, left, y + 238, 230, width, spot, 'left', 'bold')
       }
       block(location, left, locationY, width, fg)
       line(left, H - 85, W - left, H - 85, fg, 3)
@@ -314,75 +378,6 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     brand(left, foot, fg, spot)
     if (opts.singleSignature !== false)
       label(signature, W - left, foot + 24, 26, width - 200, secondary, 'right')
-  }
-  function vinyl() {
-    const one = groups.length === 1
-    size(one ? 1440 : Math.max(1440, 1100 + groups.length * 98 + 136))
-    rect(0, 0, W, H, '#071d2d')
-    rect(0, 0, W, 1050, gradient(0, 1050, '#092439', '#107787', '#ade5c4', '#116277', '#071d2d'))
-    const rand = random()
-    for (let i = 0; i < 190; i++) circle(rand() * W, rand() * 960, rand() * 2.6, '#ecfff6ad')
-    label(title, 58, 84, 29, 700, cream)
-    text(year, 1022, 85, 47, 220, cream, 'right', 'italic', serif)
-    line(58, 113, 1022, 113, '#e1f6e984')
-    const x = 540,
-      y = 566
-    c.save()
-    c.shadowColor = '#000e1f99'
-    c.shadowOffsetY = 26
-    c.shadowBlur = 75
-    circle(x, y, 396, '#040c11')
-    c.restore()
-    const v = c.createConicGradient
-      ? c.createConicGradient(-0.4, x, y)
-      : c.createLinearGradient(155, 300, 930, 860)
-    ;[
-      '#101827',
-      '#536675',
-      '#0c111c',
-      '#050813',
-      '#223240',
-      '#070d1a',
-      '#101827',
-      '#415462',
-      '#080f16',
-      '#050913',
-      '#243540',
-      '#080d16',
-      '#101827',
-    ].forEach((a, i) => v.addColorStop(i / 12, a))
-    circle(x, y, 388, v)
-    for (let i = 137; i < 386; i += 3.3) rings(x, y, i, '#a3d8e14a', 0.95)
-    for (let i = 171; i < 386; i += 54) rings(x, y, i, '#010918a1', 4)
-    circle(x, y, 136, '#08121c')
-    circle(x, y, 126, gradient(y - 126, 252, '#ffc284', '#ff5e33', '#f53726'))
-    rings(x, y, 113, ink, 1.2)
-    label('STEREO', x, y - 51, 22, 150, ink, 'center')
-    circle(x, y, 14, ink)
-    circle(x, y, 8, '#b8e6d7')
-    label('33 ⅓', x, y + 72, 27, 110, ink, 'center')
-    for (const [a, b, r] of [
-      [187, 263, 57],
-      [238, 214, 17],
-      [890, 826, 64],
-      [946, 766, 20],
-      [97, 610, 17],
-    ])
-      star(a, b, r, cream)
-    grain(0.064)
-    if (one) {
-      const s = groups[0],
-        subline = subtitle(s)
-      const info = [date(s), place(s)].filter(Boolean).join('    /    ')
-      text(name(s), 540, subline ? 1110 : 1150, 100, 970, cream, 'center', 'bold')
-      text(subline, 540, 1200, 52, 950, '#a8e1da', 'center')
-      label(info, 540, 1281, 36, 955, '#ffa575', 'center')
-    } else {
-      label('TRACKLIST', 58, 1050, 27, 570, '#ff925f')
-      label(pad(shows.length) + ' SHOWS', 1022, 1050, 27, 340, '#ff925f', 'right')
-      program(1092, 98, cream, '#8fdace', '#ffad79')
-    }
-    footer(cream, '#ff8454')
   }
   function program(start, step, fg, muted, accent) {
     groups.forEach((s, i) => {
@@ -417,16 +412,21 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     })
   }
   function journal() {
-    const step = Math.min(168, Math.max(95, 878 / groups.length))
-    const top = 410
-    size(top + step * groups.length + 146)
+    const multi = cols > 1
+    const rows = Math.ceil(groups.length / cols)
+    const top = multi ? 369 : 410
+    const unit = cols === 3 ? 0.8 : 1
+    const step = multi
+      ? Math.max(119 * unit * zoom, Math.min(156 * unit, 930 / rows))
+      : Math.min(168, Math.max(95 * zoom, 878 / rows))
+    size(top + step * rows + 146)
     rect(0, 0, W, H, '#f8f2df')
-    const black = '#172329',
-      red = '#d9371c'
+    const black = darkText || '#172329',
+      red = darkAccent || '#d9371c'
     label(title, 58, 78, 34, 705, black)
     label('LIVE INDEX', 1022, 78, 26, 256, red, 'right')
     line(58, 106, 1022, 106, black, 4)
-    text(year, 44, 313, 241, 567, black, 'left', 'bold', sans)
+    text(year, 44, 313, 235, 567, black, 'left', 'bold', sans)
     c.save()
     c.translate(824, 224)
     c.scale(0.95, 0.73)
@@ -441,32 +441,55 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     c.restore()
     grain(0.048)
     line(58, 350, 1022, 350, black, 4)
-    label(opts.noDate ? 'NO.' : 'DATE', 58, 391, 22, 150, red)
-    label('ARTIST   /   SHOW', opts.noDate ? 134 : 254, 391, 22, 525, red)
-    if (!opts.noCity || opts.showVenue) label('LOCATION', 1022, 391, 22, 215, red, 'right')
-    program(top, step, black, '#48514e', red)
+    if (!multi) {
+      label(opts.noDate ? 'NO.' : 'DATE', 58, 391, 22, 150, red)
+      label('ARTIST   /   SHOW', opts.noDate ? 134 : 254, 391, 22, 525, red)
+      if (!opts.noCity || opts.showVenue) label('LOCATION', 1022, 391, 22, 215, red, 'right')
+      program(top, step, black, darkText || '#48514e', red)
+    } else {
+      const gap = 36,
+        w = (964 - (cols - 1) * gap) / cols
+      groups.forEach((s, i) => {
+        const row = Math.floor(i / cols),
+          x = 58 + (i % cols) * (w + gap),
+          y = top + row * step
+        if (row) line(x, y, x + w, y, black + '55', 1.5)
+        const dateWidth = place(s) ? (opts.noDate ? w * 0.2 : w * 0.46) : w
+        label(date(s) || pad(i + 1), x, y + step * 0.246, 23 * unit, dateWidth, red)
+        text(place(s), x + w, y + step * 0.246, 22 * unit, w - dateWidth - 9, black, 'right')
+        text(name(s), x, y + step * (subtitle(s) ? 0.595 : 0.71), 33 * unit, w, black, 'left', 'bold')
+        text(subtitle(s), x, y + step * 0.872, 24 * unit, w, darkText || '#48514e', 'left', '500')
+      })
+    }
     footer(black, red)
   }
   function tickets() {
     const qty = shows.length,
-      gap = 24
-    const step = Math.max(245, Math.min(500, 1050 / qty))
-    const start = qty === 1 ? 380 : 244
-    size(Math.max(1440, start + qty * step + 124))
+      rows = Math.ceil(qty / cols)
+    const gutter = cols === 3 ? 14 : 20,
+      width = (964 - gutter * (cols - 1)) / cols
+    const ratio = width / 964
+    const start = 244
+    const minStep = cols === 1 ? 245 : cols === 2 ? 263 : 293
+    const gap = cols === 1 ? 24 : cols === 2 ? 31 : 38
+    const block = Math.max(minStep, Math.min(510, 1074 / (rows * ratio)))
+    size(start + rows * block * ratio + 124)
     const navy = '#172438',
-      dark = '#1a2130'
+      dark = darkText || '#1a2130',
+      light = lightText || cream
     rect(0, 0, W, H, navy)
-    label('TICKET COLLECTION', 60, 77, 27, 670, '#ffbf7e')
-    text(title, 53, 187, 86, 730, cream, 'left', 'bold')
-    text(year, 1021, 187, 94, 246, '#ffb484', 'right', 'italic', serif)
+    label('TICKET COLLECTION', 60, 77, 27, 670, lightAccent || '#ffbf7e')
+    text(title, 53, 187, 86, 686, light, 'left', 'bold')
+    text(year, 1021, 187, 94, 232, lightAccent || '#ffb484', 'right', 'italic', serif)
     const palette = ['#ffaf72', '#9edacf', '#efaebf', '#abbff4', '#f7d980']
-    const block = qty === 1 ? 870 : (H - start - 122) / qty
     shows.forEach((s, i) => {
       const h = block - gap,
-        color = palette[i % palette.length],
-        tall = h > 330
+        color = palette[i % palette.length]
+      const row = Math.floor(i / cols)
+      const shift = row === rows - 1 ? ((cols * rows - qty) * (width + gutter)) / 2 : 0
       c.save()
-      c.translate(58, start + i * block)
+      c.translate(58 + (i % cols) * (width + gutter) + shift, start + row * block * ratio)
+      c.scale(ratio, ratio)
       rect(0, 0, 964, h, color, 16)
       for (const edge of [0, 964]) {
         for (let j = 13; j < h; j += 22) circle(edge, j, 5.2, navy)
@@ -478,155 +501,29 @@ async function renderPoster(shows, layout, cancelled = () => false) {
       const alias = custom(s)
       const detail = s.picks?.length ? s.picks.join('  ✦  ') : alias ? '' : sub(s)
       const main = alias || s.artist
-      const m = h > 600 ? 412 : 0
-      if (m) {
-        for (let j = 0; j < 84; j++) {
-          const x = 46 + j * 7.8
-          const f = Math.abs(Math.cos(j * 0.127) * Math.sin(j * 0.23) + 0.25 * Math.sin(j * 0.82))
-          const amp = 13 + 117 * f
-          rect(x, 248 - amp, 5.7, amp * 2, dark, 3)
-        }
-        line(42, 428, 699, 428, dark, 2)
-      }
-      const body = h - m
-      label('LIVE   /   ' + pad(i + 1), 44, m + body * 0.175, tall ? 28 : 21, 290, dark)
-      text(place(s), 700, m + body * 0.175, tall ? 30 : 21, 360, dark, 'right')
+      const small = cols > 1 ? Math.min(h * 0.133, 42) : h > 330 ? 28 : 21
+      label('LIVE / ' + pad(i + 1), 44, h * 0.192, small, 252, dark)
+      text(place(s), 700, h * 0.192, small, 388, dark, 'right')
+      text(main, 40, h * (detail ? 0.554 : 0.65), Math.min(98, h * 0.286), 660, dark, 'left', 'bold')
+      text(detail, 43, h * 0.843, Math.min(54, h * 0.173), 660, dark, 'left', '500')
+      const slot = opts.noDate ? '' : s.slot
+      label(opts.noDate ? 'NO.' : year, 852, h * 0.2, Math.min(h * 0.127, 38), 151, dark, 'center')
       text(
-        main,
-        40,
-        m + body * (detail ? 0.54 : 0.65),
-        Math.min(98, body * 0.293),
-        660,
+        opts.noDate ? pad(i + 1) : md(s.start),
+        852,
+        h * 0.595,
+        Math.min(h * 0.265, 72),
+        184,
         dark,
-        'left',
+        'center',
         'bold',
       )
-      text(detail, 43, m + body * 0.81, Math.min(48, body * 0.17), 660, dark, 'left', '500')
-      const slot = opts.noDate ? '' : s.slot
-      const parts = opts.noDate ? [pad(i + 1)] : md(s.start).split('.')
-      label(opts.noDate ? 'NO.' : year, 852, h * 0.19, Math.min(h * 0.1, 33), 151, dark, 'center')
-      if (parts.length === 2) {
-        const base = h * 0.58
-        text(parts[0] + '.' + parts[1], 852, base, Math.min(h * 0.245, 68), 182, dark, 'center', 'bold')
-      } else text(parts[0], 852, h * 0.63, Math.min(h * 0.33, 122), 180, dark, 'center', 'bold')
-      if (slot) text(slot, 852, h * 0.83, Math.min(35, h * 0.126), 170, dark, 'center')
-      else star(852, h * 0.8, Math.min(43, h * 0.105), dark)
+      if (slot) text(slot, 852, h * 0.843, Math.min(38, h * 0.14), 170, dark, 'center')
+      else star(852, h * 0.8, Math.min(43, h * 0.1), dark)
       c.restore()
     })
     grain(0.065)
-    footer(cream, '#ffac71')
-  }
-  function sunset() {
-    const peach = '#ffe7bc',
-      violet = '#261939'
-    const names = artists.map(([artist, n]) => [artist, n])
-    for (const s of groups) {
-      if (s.picks && !picks(s).length && !names.some(([a]) => a === s.artist)) names.push([s.artist, 0])
-    }
-    // Balance pairs of short names on one line. Preserve the full artist name.
-    const rows = []
-    font(64, 'bold', sans)
-    const width = ([a, n]) => c.measureText(a).width + (n > 1 ? 82 : 0)
-    for (const item of names) {
-      const last = rows.at(-1)
-      if (last && last.length === 1 && width(last[0]) + width(item) < 850 && names.length > 5)
-        last.push(item)
-      else rows.push([item])
-    }
-    const step = Math.min(134, Math.max(78, 564 / rows.length))
-    size(Math.max(1440, 826 + rows.length * step))
-    rect(0, 0, W, H, violet)
-    const rand = random(73)
-    rect(0, 0, W, 632, gradient(0, 632, '#563382', '#ae5595', '#ff8177', '#ffba68', '#fa7458'))
-    for (let j = 0; j < 130; j++) circle(rand() * 1080, rand() * 335, rand() * 1.9, '#fff6d79c')
-    circle(540, 462, 179, gradient(285, 300, '#fff6c2', '#ffdd8c', '#ff9a65'))
-    for (let n = 0; n < 4; n++) {
-      c.beginPath()
-      c.moveTo(0, 640)
-      let terrain = 0
-      for (let x = 0; x <= 1080; x += 4) {
-        terrain = terrain * 0.91 + (rand() - 0.51) * 10
-        const t = x / 1080,
-          base = 477 + 34 * n
-        const y =
-          base +
-          terrain +
-          23 * Math.sin(t * 16 + n * 8) +
-          11 * Math.sin(t * 30 + n * 5) -
-          Math.pow(Math.abs(2 * t - 1), 1.37) * (130 + n * 10)
-        c.lineTo(x, y)
-      }
-      c.lineTo(1080, 640)
-      c.closePath()
-      c.fillStyle = ['#de636f', '#ab456e', '#693567', '#372454'][n]
-      c.fill()
-    }
-    rect(0, 536, W, 147, gradient(536, 147, '#994376', '#4c2d62', violet))
-    for (let j = 0; j < 400; j++) {
-      const d = rand()
-      rect(rand() * 1080, 536 + 147 * d, rand() * 70, rand() * 3, '#ffbb9725')
-      c.globalAlpha = (1 - d) * 0.96
-      rect(
-        540 + (rand() - 0.5) * (340 - 170 * d),
-        536 + 147 * d,
-        3 + rand() * 49,
-        1 + rand() * 2.5,
-        peach,
-      )
-    }
-    c.globalAlpha = 1
-    for (const [x, y, r] of [
-      [115, 219, 24],
-      [201, 258, 10],
-      [1005, 143, 22],
-      [909, 312, 11],
-      [811, 255, 17],
-    ])
-      star(x, y, r, cream)
-    grain(0.095)
-    const heading =
-      groups.length === 1 && groups[0].picks && (!opts.title || opts.title === 'MY LIVE TOUR')
-        ? groups[0].artist
-        : title
-    text(heading, 540, 124, 86, 842, cream, 'center', 'bold')
-    text(year, 540, 241, 122, 630, peach, 'center', 'italic', serif)
-    const base = 720,
-      end = H - 220
-    const rowStep = Math.min(144, (end - base) / rows.length)
-    const offset = (end - base - rows.length * rowStep) / 2
-    const sz = Math.min(99, rowStep * 0.76)
-    rows.forEach((row, i) => {
-      const y = base + offset + (i + 0.72) * rowStep
-      font(sz, 'bold', sans)
-      const sizes = row.map(([a, n]) => c.measureText(a).width + (n > 1 ? sz * 0.97 : 0))
-      const total = sizes.reduce((a, b) => a + b, 0) + (row.length - 1) * 94
-      const factor = Math.min(1, 954 / total)
-      let x = 540 - (total * factor) / 2
-      row.forEach(([a, n], j) => {
-        const w = sizes[j] * factor,
-          superW = n > 1 ? sz * 0.97 * factor : 0
-        text(a, x, y, sz, w - superW + 0.5, cream, 'left', 'bold')
-        if (n > 1)
-          label(
-            '×' + n,
-            x + w - superW + 6,
-            y - sz * 0.42,
-            sz * 0.42,
-            Math.max(12, superW - 5),
-            '#ffae84',
-          )
-        x += w
-        if (j < row.length - 1) star(x + 47 * factor, y - sz * 0.36, 21 * factor, '#ffae84')
-        x += 94 * factor
-      })
-    })
-    if (rows.length <= 2) {
-      star(540, base + 50, 22, peach)
-      star(540, end - 52, 22, peach)
-    }
-    const info = [span, opts.noCity ? '' : cities.join('  ✧  ')].filter(Boolean)
-    text(info.join('     /     '), 540, H - 160, 32, 944, peach, 'center', '500')
-    footer(cream, '#ff9979')
+    footer(light, lightAccent || '#ffac71')
   }
   // Small, original geometric sleeves for gaps in the poster collection.
   function sleeve(s, i) {
@@ -679,18 +576,17 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     label(pad(i + 1), 12, 23, 14, 50, dark ? cream : b)
   }
   async function wall() {
-    const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(groups.length * 0.78))))
     const rows = Math.ceil(groups.length / cols),
       step = 1000 / cols,
       ratio = step / 250
     size(280 + 328 * rows * ratio)
     const black = '#101013',
       paper = '#fff8ed',
-      orange = '#ff956e'
+      orange = lightAccent || '#ff956e'
     rect(0, 0, W, H, black)
-    text(title, 48, 72, 43, 335, paper)
+    text(title, 48, 72, 43, 335, lightText || paper)
     text('/', 406, 72, 46, 27, orange)
-    text(year, 445, 74, 67, 138, paper, 'left', 'italic', serif)
+    text(year, 445, 74, 67, 138, lightText || paper, 'left', 'italic', serif)
     const [fav, n] = artists[0] || []
     if (fav && n > 1 && n !== artists[1]?.[1]) {
       const tours = new Map()
@@ -699,7 +595,7 @@ async function renderPoster(shows, layout, cancelled = () => false) {
         tours.set(t, (tours.get(t) || 0) + 1)
       }
       text('★ 年度最爱', 602, 51, 17, 98, orange)
-      text(fav, 983, 51, 23, 270, paper, 'right')
+      text(fav, 983, 51, 23, 270, lightText || paper, 'right')
       text(n + ' 场', 1031, 51, 19, 44, orange, 'right')
       text(
         [...tours].map(([t, k]) => '「' + t + '」 × ' + k).join('  ·  '),
@@ -707,10 +603,10 @@ async function renderPoster(shows, layout, cancelled = () => false) {
         81,
         17,
         428,
-        paper,
+        lightText || paper,
         'right',
       )
-    } else label('LIVE ARCHIVE', 1031, 70, 26, 418, paper, 'right')
+    } else label('LIVE ARCHIVE', 1031, 70, 26, 418, lightText || paper, 'right')
     for (const [i, s] of groups.entries()) {
       if (cancelled()) return
       const ref = !view.illustrated && (db.covers[s.id] || s.members.find((m) => m.art)?.art)
@@ -730,7 +626,7 @@ async function renderPoster(shows, layout, cancelled = () => false) {
       c.save()
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - groups.length) * step) / 2 : 0
-      c.translate(49 + (i % cols) * step + shift, 111 + row * 328 * ratio)
+      c.translate(40 + 9 * ratio + (i % cols) * step + shift, 111 + row * 328 * ratio)
       c.scale(ratio, ratio)
       c.save()
       rect(0, 0, w, h, s.tint || '#30344a', 5)
@@ -752,12 +648,20 @@ async function renderPoster(shows, layout, cancelled = () => false) {
         if (!img) rect(0, 182, w, 74, '#182337')
         if (img) rect(0, 140, w, 116, gradient(140, 116, 'transparent', '#020c21f5'))
         label('MY PICKS', 116, 199, 13, 208, '#cceafa', 'center')
-        text(caption(s), 116, 233, 20, 219, paper, 'center', 'bold')
+        text(caption(s), 116, 233, 20, 219, lightText || paper, 'center', 'bold')
       }
       c.restore()
-      text(custom(s) || shareName(s), 0, 283, 18, w, paper)
+      text(custom(s) || shareName(s), 0, 283, 18, w, lightText || paper)
       text(date(s), 0, 307, 17, opts.showVenue ? 114 : 156, orange)
-      text(place(s), w, 307, 17, opts.noDate ? 232 : opts.showVenue ? 110 : 70, paper, 'right')
+      text(
+        place(s),
+        w,
+        307,
+        17,
+        opts.noDate ? 232 : opts.showVenue ? 110 : 70,
+        lightText || paper,
+        'right',
+      )
       c.restore()
     }
     const y = H - 136
@@ -776,12 +680,12 @@ async function renderPoster(shows, layout, cancelled = () => false) {
   }
   try {
     if (shows.length === 1 && ['print', 'stub', 'type'].includes(layout)) await single(layout)
-    else await { vinyl, tickets, sunset, journal, wall }[layout]()
+    else await { tickets, journal, wall }[layout]()
     if (cancelled()) return
     const blob = await new Promise((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail(Error('Canvas export failed'))), 'image/jpeg', 0.95),
     )
-    return { blob, width: canvas.width, height: canvas.height }
+    return { blob, ...outputSize }
   } finally {
     canvas.width = canvas.height = 1
   }

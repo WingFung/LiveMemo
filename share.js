@@ -32,11 +32,8 @@ const shareList = () =>
   )
 const styles = {
   tickets: ['票根', '每场一张票，连演的每一天单独留念'],
-
   journal: ['年表', '按时间排列，保留演出名和音乐节阵容'],
   wall: ['海报墙', '缺少海报时，自动绘制专属封面'],
-  vinyl: ['黑胶', '唱片封面与演出清单'],
-  sunset: ['落日', '艺人阵容和次数，音乐节按想看的艺人统计'],
 }
 const singleStyles = {
   print: ['原幅', '完整保留海报，信息区配色取自原图'],
@@ -158,15 +155,83 @@ function recommend(shows) {
   if (shows.length <= 4) return 'tickets'
   return 'journal'
 }
+function currentLayout(shows) {
+  const available = shows.length === 1 ? singleStyles : styles
+  return Object.hasOwn(available, view.layout) ? view.layout : recommend(shows)
+}
+function typographyPanel(layout, shows, style) {
+  const plan = columnPlan(layout, shows, style)
+  const row = (key, name, choices, selected = style[key]) =>
+    `<div class="format-row"><span>${name}</span><div class="format-seg" role="group" aria-label="${name}">${choices.map(([v, t]) => btn('formatChoice:' + key + ':' + v, t, '', 'aria-pressed="' + (selected === v) + '"')).join('')}</div></div>`
+  const auto = plan.choices.includes(style.columns) ? style.columns : 0
+  return `<div class="format-box">
+    ${plan.choices.length > 1 ? row('columns', '列数', [[0, '自动'], ...plan.choices.map((v) => [v, v + '列'])], auto) : ''}
+    ${row('size', '字号', [
+      [88, '小'],
+      [100, '标准'],
+      [112, '大'],
+    ])}
+    ${row('face', '字体', [
+      ['system', '黑体'],
+      ['book', '宋体'],
+      ['code', '等宽'],
+    ])}
+    ${row('weight', '字重', [
+      ['auto', '默认'],
+      ['normal', '常规'],
+      ['strong', '加粗'],
+    ])}
+    ${row(
+      'palette',
+      '字色',
+      Object.entries(colorSets).map(([key, [name, fg, spot]]) => [
+        key,
+        `<i style="background:${spot || '#e74622'}"></i>${name}`,
+      ]),
+    )}
+    <div class="format-actions">${btn('formatReset', '恢复默认', 'small')}${btn('formatCancel', '取消', 'plain')}${btn('formatApply', '保存排版', 'primary')}</div>
+  </div>`
+}
+async function formatAction(a, v) {
+  const shows = shareList(),
+    layout = currentLayout(shows)
+  if (a === 'formatStart') {
+    view.format = posterStyle(layout)
+    view.y = 0
+  } else if (!view.format) return
+  else if (a === 'formatChoice') {
+    const [key, value] = v.split(':')
+    const draft = posterStyle(layout, {
+      ...view.format,
+      [key]: ['columns', 'size'].includes(key) ? Number(value) : value,
+    })
+    if (JSON.stringify(draft) === JSON.stringify(view.format)) return
+    view.format = draft
+    view.y = scrollY
+  } else if (a === 'formatReset') {
+    view.format = posterStyle(layout, {})
+  } else {
+    if (a === 'formatApply') {
+      db.options.typography = { ...db.options.typography, [layout]: posterStyle(layout, view.format) }
+      if (!(await save('修改分享排版'))) return
+    }
+    delete view.format
+    view.y = 0
+  }
+  render()
+}
 function share() {
   const shows = shareList(),
     best = recommend(shows)
   const one = shows.length === 1
   const choices = one ? singleStyles : styles
-  const layout = Object.hasOwn(choices, view.layout) ? view.layout : best
+  const layout = currentLayout(shows)
+  const style = posterStyle(layout, view.format)
+  const plan = columnPlan(layout, shows, style)
+  const formatButton = btn('formatStart', '<b>Aa</b> 排版', 'format-open')
   const picture = one && singleImage(shows[0])
   const scope = view.ids ? '自选' : view.past ? '已参加' : '含已购票'
-  const head = topbar(one ? '单场分享' : '制作分享图')
+  const head = topbar(one ? '单场分享' : '制作分享图', shows.length ? formatButton : '')
   const range = btn(
     'chooseShows',
     ic('Tickets', 17) + scope + ' · ' + shows.length + ' 场' + ic('ChevronDown', 15),
@@ -183,15 +248,21 @@ function share() {
       ]
     : [
         ...(layout === 'wall' ? [['covers', 'Image', '封面']] : []),
-        ...(layout === 'sunset' ? [] : [['labels', 'Pencil', '短名称']]),
+        ['labels', 'Pencil', '短名称'],
         ['name', 'UserRoundPen', '署名'],
         ['sharePrefs', 'Settings2', '设置'],
       ]
+  const proof = btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')
+  const hint = '<small id="sizeHint" aria-live="polite">正在排版…</small>'
+  if (view.format) {
+    return `<header class="between studio format-head">${btn('formatCancel', ic('ChevronLeft') + '返回')}<b>${choices[layout][0]} · 排版</b><small>${plan.choices.length > 1 ? plan.cols + ' 列' : '当前模板'}</small></header>
+      <div class="studio formatting">${proof}${hint}${typographyPanel(layout, shows, style)}</div>`
+  }
   return (
     head +
     `<div class="studio ${one ? 'solo' : ''}">
-    <div class="between">${range}<small id="sizeHint" aria-live="polite">正在排版…</small></div>
-    ${btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')}
+    <div class="between">${range}${hint}</div>
+    ${proof}
     <div class="template-strip" role="group" aria-label="选择模板">${Object.entries(choices)
       .map(([key, [name]]) =>
         btn(
@@ -202,6 +273,7 @@ function share() {
         ),
       )
       .join('')}</div>
+    ${plan.choices.length > 1 ? btn('formatStart', `<span>排版</span><span>${plan.choices.includes(style.columns) ? '' : '自动 · '}${plan.cols} 列　${style.size}% ${ic('ChevronRight', 16)}</span>`, 'layout-link') : ''}
     <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
@@ -271,9 +343,7 @@ function sharePreferences() {
         ...(view.ids ? [] : [['attended', '仅展示已参加']]),
         ['noCity', '隐藏城市'],
         ['noDate', '隐藏日期'],
-        ...(view.layout === 'sunset' || (!view.layout && recommend(shareList()) === 'sunset')
-          ? []
-          : [['showVenue', '显示场馆']]),
+        ['showVenue', '显示场馆'],
       ]
         .map(
           ([k, t]) =>
@@ -300,6 +370,7 @@ function sharePreferences() {
   }
 }
 async function shareAction(a, v) {
+  if (view.page === 'share' && a.startsWith('format')) return formatAction(a, v)
   if (view.page === 'share' && ['layout', 'singleText', 'singleSettings', 'singleArt'].includes(a)) {
     const shows = shareList()
     if (shows.length === 1) {
@@ -376,24 +447,29 @@ async function prepareShare() {
   shareBlob = null
   try {
     const shows = shareList()
-    const layout = Object.hasOwn(shows.length === 1 ? singleStyles : styles, view.layout)
-      ? view.layout
-      : recommend(shows)
-    const result = await renderPoster(shows, layout, () => token !== shareToken || !el.isConnected)
+    const layout = currentLayout(shows)
+    const result = await renderPoster(
+      shows,
+      layout,
+      () => token !== shareToken || !el.isConnected,
+      posterStyle(layout, view.format),
+    )
     if (!result) return
     const { blob, width, height } = result
     if (token !== shareToken || !el.isConnected) return
     shareBlob = blob
     shareURL = URL.createObjectURL(blob)
     el.src = shareURL
-    $('#sizeHint').textContent = width + ' × ' + height + ' · 轻点放大'
+    $('#sizeHint').textContent = (view.format ? '导出 ' : '') + width + ' × ' + height + ' · 轻点放大'
+    if (view.format) return
     $('#download').href = shareURL
     $('#download').textContent = '直接下载 JPG'
     $('[data-a="export"]').disabled = false
   } catch (e) {
-    if (!el.isConnected) return
+    if (!el.isConnected || token !== shareToken) return
     if (e.message === 'poster unavailable' && shareList().length === 1) {
       toast('海报读取失败，可以换图重试')
+      delete view.format
       view.layout = 'type'
       render()
       return

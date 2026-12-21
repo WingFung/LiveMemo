@@ -1278,7 +1278,7 @@ a#download {
 }
 .template-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 .template-strip button {
@@ -1305,11 +1305,6 @@ a#download {
   outline: 2px solid var(--red);
   outline-offset: 2px;
 }
-.sample.vinyl {
-  background:
-    radial-gradient(circle at 50% 42%, #f97038 0 11%, #152033 12% 41%, transparent 42%),
-    linear-gradient(#02273e, #96e9da, #082b44);
-}
 .sample.tickets {
   background: linear-gradient(
     173deg,
@@ -1321,12 +1316,6 @@ a#download {
     #b7c7fe 70% 93%,
     #182342 94%
   );
-}
-.sample.sunset {
-  background:
-    linear-gradient(169deg, transparent 44%, #492869 45%, #20183c 85%),
-    radial-gradient(circle at 50% 43%, #ffefb8 0 19%, transparent 20%),
-    linear-gradient(#9950a2, #ff956c 35%, #fc9c71);
 }
 .sample.journal {
   background:
@@ -1389,11 +1378,11 @@ a#download {
   background: var(--bg);
   padding-block: 6px;
 }
-.solo .template-strip {
+.studio .template-strip {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-.solo .template-strip button {
+.studio .template-strip button {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -1404,20 +1393,20 @@ a#download {
   color: #454747;
   font-weight: 500;
 }
-.solo .template-strip .chosen {
+.studio .template-strip .chosen {
   border-color: var(--red);
   background: #fff3ec;
   color: #bf371a;
   font-weight: bold;
 }
-.solo .sample {
+.studio .sample {
   width: 22px;
   height: 30px;
   border-radius: 2px;
   outline: none;
   flex: none;
 }
-.solo .sample img {
+.studio .sample img {
   width: 100%;
   height: 75%;
   object-fit: cover;
@@ -1443,7 +1432,7 @@ a#download {
   );
 }
 @media (max-width: 365px) {
-  .solo .template-strip button {
+  .studio .template-strip button {
     font-size: 0.74rem;
     gap: 4px;
   }
@@ -1461,4 +1450,130 @@ a#download {
   object-fit: contain;
   border-radius: 9px;
   background: var(--soft);
+}
+
+.top:has(.format-open) {
+  grid-template-columns: 78px 1fr 78px;
+}
+.format-open {
+  min-height: 44px;
+  gap: 5px;
+  font-size: 0.87rem;
+  color: var(--red);
+  white-space: nowrap;
+  padding-right: 10px;
+}
+.format-open b {
+  font: bold 17px Georgia;
+}
+.layout-link {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 40px;
+  justify-content: space-between;
+  background: #eeefec;
+  border-radius: 10px;
+  padding: 0 11px;
+  font-size: 0.85rem;
+}
+.layout-link span:last-child {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  gap: 5px;
+}
+.format-head {
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.format-head button {
+  justify-content: flex-start;
+  min-height: 42px;
+  margin-left: -5px;
+  font-size: 0.89rem;
+}
+.format-head small {
+  text-align: right;
+}
+.formatting .proof {
+  height: clamp(168px, calc(100dvh - 440px - var(--safe)), 540px);
+  margin-bottom: 5px;
+}
+.formatting #sizeHint {
+  display: block;
+  text-align: center;
+}
+.format-box {
+  margin-top: 12px;
+}
+.format-row,
+.format-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.format-row > span {
+  font-size: 0.84rem;
+  color: var(--muted);
+  flex: none;
+}
+.format-seg {
+  display: flex;
+  flex: 1;
+  padding: 3px;
+  background: #e9eae7;
+  border-radius: 11px;
+}
+.format-seg button {
+  flex: 1;
+  min-height: 36px;
+  color: #4b4e54;
+  font-size: 0.84rem;
+  gap: 4px;
+  border-radius: 8px;
+}
+.format-seg button[aria-pressed='true'] {
+  background: white;
+  font-weight: 600;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #15182220;
+}
+.format-seg button[data-a$=':book'] {
+  font-family: Georgia, 'Songti SC', serif;
+}
+.format-seg button[data-a$=':strong'] {
+  font-weight: bold;
+}
+.format-seg button i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.format-actions {
+  display: grid;
+  grid-template-columns: auto 1fr 1.4fr;
+  margin-top: 14px;
+}
+.format-actions button {
+  margin: 0 !important;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.format-actions .small {
+  padding-right: 12px;
+}
+@media (max-width: 360px) {
+  .format-seg button {
+    font-size: 0.76rem;
+    gap: 2px;
+  }
+  .format-row {
+    gap: 5px;
+  }
+  .format-seg button i {
+    width: 6px;
+    height: 6px;
+  }
 }
