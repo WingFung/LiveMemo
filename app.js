@@ -174,6 +174,12 @@ function render() {
     (full ? nav(p) : '')
   window.scrollTo(0, view.y || 0)
   if (p === 'share' && shareList().length) prepareShare()
+  else {
+    shareToken++
+    if (shareURL) URL.revokeObjectURL(shareURL)
+    shareURL = ''
+    shareBlob = null
+  }
   if (p === 'storage') refreshStorage()
   if (p === 'home') updateIndicator()
   if (p === 'me') refreshStorage()
@@ -310,6 +316,7 @@ function detail(s) {
  ${gallery(s)}
  ${!s.seat && !s.rating && !s.setlist && !s.note && !s.memories?.length ? btn('edit:' + s.id, '添加座位、歌单、感想和票根', 'plain muted') : ''}
  ${s.url ? `<a class="row" href="${esc(s.url)}" target="_blank" rel="noreferrer">${ic('Link2', 18)}${esc(s.label)}</a>` : ''}
+ ${inTour(s) ? btn('single:' + s.id, ic('Share2', 18) + '制作单场分享图', 'primary') : ''}
  ${btn('home', ic('LayoutGrid', 18) + '返回海报墙', 'dark')}</section>`
   )
 }
@@ -383,7 +390,7 @@ function recap() {
  <div class="between section"><h2>每月演出</h2>${btn('calendar', '查看日历 ' + ic('ChevronRight', 15), 'small')}</div>
  <div class="chart">${ms.map((v, i) => btn('calendar:' + (i + 1), `<b>${v || ''}</b><span style="height:${Math.max(2, (96 * v) / max)}px;${v ? '' : 'background:#e4e3e0'}"></span><small>${i + 1}</small>`, v === max ? 'peak' : '')).join('')}</div>
  ${ds.length ? `<p class="notice">${ms.indexOf(max) + 1} 月的现场最密集，共有 ${max} 场演出。</p>` : ''}
- ${row('rank', 'MapPin', '城市与艺人排行')}${arr.length ? btn('share', ic('Share2', 19) + '制作全年分享图', 'primary') : ''}`
+ ${row('rank', 'MapPin', '城市与艺人排行')}${arr.length ? btn('share', ic('Share2', 19) + '制作分享图', 'primary') : ''}`
   )
 }
 function rank() {
@@ -417,7 +424,7 @@ function me() {
     `<div class="flex profile"><div class="avatar">${esc([...db.name][0] || '我')}</div><div><h1>${esc(db.name)}</h1><small>${db.year}　 /　 ${count} 场演出</small></div></div>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.0')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.1')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -927,9 +934,16 @@ document.addEventListener('click', async (e) => {
     case 'recap':
     case 'paste':
     case 'copy':
+      go(a)
+      break
     case 'labels':
+      go(a, { ids: view.page === 'share' ? shareList().map(s => s.id) : null })
+      break
+    case 'single':
+      go('share', { ids: [v] })
+      break
     case 'share':
-      go(a, { past: a === 'share' ? view.past : false })
+      go('share', { past: view.past ?? !!db.options.attended })
       break
     case 'edit':
     case 'manual':

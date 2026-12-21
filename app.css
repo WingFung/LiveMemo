@@ -1216,7 +1216,7 @@ a#download {
 }
 .welcome .stats p {
   color: #dadde7;
-  font-size: .94rem;
+  font-size: 0.94rem;
   line-height: 1.75;
 }
 .waves {
@@ -1227,5 +1227,165 @@ a#download {
   right: 0;
   transform: skewX(-14deg);
   background: repeating-linear-gradient(90deg, #ff895e 0 4px, transparent 4px 9px);
-  clip-path: polygon(0 85%, 25% 68%, 40% 80%, 55% 29%, 63% 56%, 72% 10%, 88% 69%, 100% 31%, 100% 100%, 0 100%);
+  clip-path: polygon(
+    0 85%,
+    25% 68%,
+    40% 80%,
+    55% 29%,
+    63% 56%,
+    72% 10%,
+    88% 69%,
+    100% 31%,
+    100% 100%,
+    0 100%
+  );
+}
+
+/* Share studio */
+.studio {
+  max-width: 460px;
+  margin: 0 auto;
+}
+.range-btn {
+  font-size: 0.91rem;
+  gap: 6px;
+  font-weight: 600;
+  min-height: 40px;
+}
+#sizeHint {
+  font-size: 0.74rem;
+}
+.proof {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(250px, 46dvh, 580px);
+  background: #eaeae7;
+  border-radius: 14px;
+  padding: 12px;
+  margin: 3px 0 14px;
+  cursor: zoom-in;
+  overflow: hidden;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.proof img {
+  max-height: 100%;
+  width: auto;
+  box-shadow: 0 4px 12px #16162225;
+}
+.proof img:not([src]) {
+  opacity: 0;
+}
+.template-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.template-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.79rem;
+}
+.template-strip .chosen {
+  font-weight: 700;
+  color: var(--red);
+}
+.sample {
+  width: 40px;
+  height: 49px;
+  position: relative;
+  display: block;
+  border-radius: 5px;
+  background: #20212d;
+  overflow: hidden;
+}
+.chosen .sample {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+.sample.vinyl {
+  background:
+    radial-gradient(circle at 50% 42%, #f97038 0 11%, #152033 12% 41%, transparent 42%),
+    linear-gradient(#02273e, #96e9da, #082b44);
+}
+.sample.tickets {
+  background: linear-gradient(
+    173deg,
+    #182342 12%,
+    #ffc35e 12% 36%,
+    #182342 37% 40%,
+    #ff8768 41% 65%,
+    #182342 66% 69%,
+    #b7c7fe 70% 93%,
+    #182342 94%
+  );
+}
+.sample.sunset {
+  background:
+    linear-gradient(169deg, transparent 44%, #492869 45%, #20183c 85%),
+    radial-gradient(circle at 50% 43%, #ffefb8 0 19%, transparent 20%),
+    linear-gradient(#9950a2, #ff956c 35%, #fc9c71);
+}
+.sample.journal {
+  background:
+    radial-gradient(circle at 71% 22%, #fd5634 0 17%, transparent 18%),
+    linear-gradient(#efe9da 35%, transparent 36%),
+    repeating-linear-gradient(#ebe5d8 0 5px, #726e64 5px 6px);
+}
+.sample.wall {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 10px, #151618 10px 13px),
+    repeating-linear-gradient(transparent 0 13px, #151618 13px 16px),
+    conic-gradient(#e19c76, #4e548f, #c16761, #99ba98, #e19c76);
+  border: 2px solid #151618;
+}
+.style-tip {
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.style-tip b {
+  color: var(--red);
+  margin-right: 6px;
+}
+.edit-bar {
+  display: flex;
+  border-block: 1px solid var(--line);
+}
+.edit-bar button {
+  flex: 1;
+  gap: 4px;
+  font-size: 0.84rem;
+  min-height: 44px;
+}
+.studio .primary {
+  margin: 12px 0 6px;
+}
+#download {
+  display: block;
+  padding: 6px;
+}
+#byArtist {
+  margin-top: 12px;
+}
+#pickShows .pill {
+  padding-inline: 11px;
+  font-size: 0.85rem;
+}
+#pickShows .row {
+  margin: 0;
+  font-weight: 500;
+}
+#pickShows .row small {
+  max-width: 100%;
+  margin-top: 3px;
+}
+#pickShows .controls {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding-block: 6px;
 }
