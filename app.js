@@ -220,6 +220,7 @@ function render() {
   app.innerHTML =
     `<main class="${p === 'home' ? 'wide' : p === 'detail' ? 'detail' : ''}">${body}</main>` +
     (full ? nav(p) : '')
+  if (p === 'edit') attachSuggestions($('#editor'), db.items)
   window.scrollTo(0, view.y || 0)
   if (p === 'share' && shareList().length) prepareShare()
   else {
@@ -476,7 +477,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.11')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.12')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -549,8 +550,8 @@ function edit() {
     festival = !!s.picks
   const source = view.index != null ? review[view.index] : null
   const locationFields =
-    field('城市', 'city', s.city, 'required maxlength="40"') +
-    field('场馆', 'venue', s.venue, 'placeholder="场馆待核对"')
+    field('城市', 'city', s.city, 'required maxlength="40" placeholder="输入城市，或先选下方场馆"') +
+    field('场馆', 'venue', s.venue, 'placeholder="选择场馆可自动填入城市"')
   let attr = 'type="date" min="1900-01-01" max="2199-12-31"'
   return (
     topbar(view.index != null ? '核对记录' : exists ? '编辑演出' : '添加演出') +
@@ -558,7 +559,7 @@ function edit() {
  ${source ? `<div class="review-source"><b>${esc(source.issues?.join(' · ') || '原文')}</b>${esc(source.line)}</div>${locationFields}<details><summary>海报与取景</summary>` : ''}
  <div class="flex"><div id="current" style="width:116px">${cover(s)}</div><div class="grow">${btn('photo', ic('ImagePlus', 18) + ' 更换海报', 'pill')}<input hidden style="display:none" type="file" accept="image/*" id="upload"><p class="notice" id="photoInfo">双指缩放、拖动调整卡片</p></div></div>
  <div id="cropTools">${cropTools()}</div>${source ? '</details>' : ''}<label>类型<select name="type"><option>演唱会</option><option ${festival ? 'selected' : ''}>音乐节</option></select></label>
- <label><span id="who">${festival ? '音乐节名称' : '艺人'}</span><input required name="artist" maxlength="100" value="${esc(s.artist)}"></label>
+ <label><span id="who">${festival ? '音乐节名称' : '艺人'}</span><input required name="artist" placeholder="${festival ? '输入音乐节名称' : '输入艺名或别名'}" maxlength="100" value="${esc(s.artist)}"></label>
  <div id="concert" ${festival ? 'hidden' : ''}>${field('演出名称', 'title', s.title, 'maxlength="200"')}${field('卡片短标题', 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field('想看的艺人，用顿号分隔', 'picks', s.picks?.join('、'))}</div>
  <div class="pair">${field('开始日期', 'start', s.start, attr + ' required')}${exists ? '' : field('连演至（选填）', 'end', s.end, attr)}</div>
@@ -851,6 +852,7 @@ document.addEventListener('input', (e) => {
     $('#festival').hidden = !fest
     $('#concert').hidden = fest
     $('#who').textContent = fest ? '音乐节名称' : '艺人'
+    el.form.elements.artist.placeholder = fest ? '输入音乐节名称' : '输入艺名或别名'
   }
 })
 document.addEventListener('change', async (e) => {

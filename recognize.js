@@ -1,18 +1,10 @@
 'use strict'
 
-// Offline, deterministic recognition. The caller supplies the current year and
-// the device's own records. A missing or ambiguous field never erases the rest.
-function concertReader(year, items = []) {
+// One local index for both pasted text and manual entry.
+function concertIndex(items = []) {
   const norm = (s) => s.normalize('NFKC').replace(/[’]/g, "'").toLowerCase()
-  const clean = (s) =>
-    s
-      .replace(/\(\s*\)/g, ' ')
-      .replace(/ {2,}/g, ' ')
-      .replace(/^[\s,，|/、:：@·・]+|[\s,，|/、:：@·・]+$/g, '')
-      .replace(/^[-–—]\s+|\s+[-–—]$/g, '')
-      .trim()
   const key = (s) => norm(s).replace(/\s+/g, '')
-  const letters = /[a-z0-9]/i
+  const rows = { artist: artistNames.slice(), city: cityNames.slice(), venue: [] }
   function index(rows) {
     const map = new Map()
     for (const [name, ...aliases] of rows)
@@ -26,6 +18,7 @@ function concertReader(year, items = []) {
     venues = new Map()
   function venue(city, name, ...aliases) {
     const canonical = cities.get(key(city)) || city
+    rows.venue.push([canonical, venues.get(key(name)) || name, ...aliases])
     for (const alias of [name, ...aliases]) {
       const k = key(alias)
       if (locations.has(k) && locations.get(k) !== canonical) locations.set(k, '')
@@ -35,11 +28,34 @@ function concertReader(year, items = []) {
   }
   for (const entry of venueNames) venue(...entry)
   for (const item of items) {
-    for (const a of item.picks || [item.artist]) if (a && !artists.has(key(a))) artists.set(key(a), a)
+    for (const a of item.picks || [item.artist]) {
+      if (a && !artists.has(key(a))) {
+        artists.set(key(a), a)
+        rows.artist.push([a])
+      }
+    }
     if (!item.city) continue
-    if (!cities.has(key(item.city))) cities.set(key(item.city), item.city)
+    if (!cities.has(key(item.city))) {
+      cities.set(key(item.city), item.city)
+      rows.city.push([item.city])
+    }
     if (item.venue && !/待定|核对|未知|^TBA$/i.test(item.venue)) venue(item.city, item.venue)
   }
+  return { norm, key, artists, cities, venues, locations, rows }
+}
+
+// Offline, deterministic recognition. The caller supplies the current year and
+// the device's own records. A missing or ambiguous field never erases the rest.
+function concertReader(year, items = []) {
+  const { norm, key, artists, cities, venues, locations } = concertIndex(items)
+  const clean = (s) =>
+    s
+      .replace(/\(\s*\)/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .replace(/^[\s,，|/、:：@·・]+|[\s,，|/、:：@·・]+$/g, '')
+      .replace(/^[-–—]\s+|\s+[-–—]$/g, '')
+      .trim()
+  const letters = /[a-z0-9]/i
   // Keep offsets in the original line while ignoring spaces in compound names.
   function match(text, map, prefix = false) {
     let compact = '',

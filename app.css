@@ -2550,3 +2550,61 @@ a#download {
 .review-summary b {
   flex: none;
 }
+
+/* Manual entry suggestions stay next to the active input. */
+.completion {
+  position: relative;
+}
+.completion input[aria-expanded='true'] {
+  border-color: var(--theme-ink);
+  outline: 2px solid var(--tint);
+}
+.suggestions {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  z-index: 3;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  background: white;
+  box-shadow: 0 6px 22px #191a1f1a;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.suggestions.above {
+  top: auto;
+  bottom: 56px;
+}
+.suggestions [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 47px;
+  padding: 9px;
+  font-size: 0.94rem;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.suggestions svg {
+  color: var(--theme-ink);
+}
+.suggestions small {
+  max-width: 39%;
+  margin-left: auto;
+  text-align: right;
+  color: var(--muted);
+}
+.suggestions [aria-selected='true'],
+.suggestions [role='option']:active {
+  background: var(--tint);
+}
+@media (hover: hover) {
+  .suggestions [role='option']:hover {
+    background: var(--tint);
+  }
+}
+.city-hint {
+  color: var(--theme-ink);
+  margin-left: 8px;
+}

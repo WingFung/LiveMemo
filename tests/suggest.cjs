@@ -1,0 +1,53 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const path = require('node:path')
+const source = ['vocabulary.js', 'recognize.js', 'suggest.js']
+  .map((file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
+  .join('\n')
+const { concertSuggestions, artistToken } = vm.runInNewContext(
+  source + '\n;({concertSuggestions,artistToken})',
+)
+const { search } = concertSuggestions([])
+test('aliases, case, width and partial words yield canonical names', () => {
+  assert.equal(search('artist', 'ｚｔｍ')[0].name, 'ずっと真夜中でいいのに。')
+  assert.equal(search('artist', '米津玄师')[0].name, '米津玄師')
+  assert.equal(search('artist', 'gNu')[0].name, 'King Gnu')
+  assert.equal(search('city', '首尔')[0].name, '首爾')
+  assert.equal(search('city', 'tok')[0].name, '東京')
+  assert.equal(search('venue', '武道馆')[0].city, '東京')
+  assert.equal(search('venue', 'TokyoDome')[0].name, '東京ドーム')
+  assert.equal(search('artist', ' ').length, 0)
+  assert.equal(search('venue', '未知大礼堂').length, 0)
+})
+test('venue browsing, same-name halls and city priority', () => {
+  const local = concertSuggestions([
+    { artist: 'Rainbow Band', city: '测试城', venue: '星光剧场' },
+    { artist: 'Rainbow Band', city: '测试城', venue: '星光剧场' },
+    { picks: ['Festival Band'], city: '新城', venue: '星光剧场' },
+  ])
+  const halls = local.search('venue', '星光', '新城')
+  assert.equal(halls.length, 2)
+  assert.equal(halls[0].city, '新城')
+  assert.equal(local.search('venue', '', '测试城').length, 1)
+  assert.equal(local.search('venue', '', '新城')[0].name, '星光剧场')
+  assert.equal(local.search('city', '测试')[0].name, '测试城')
+  assert.equal(local.search('artist', 'rainbow').length, 1)
+  assert.equal(local.search('artist', 'festival')[0].name, 'Festival Band')
+  assert.equal(search('artist', 'festival').length, 0)
+  const tokyo = search('venue', '', '东京')
+  assert(tokyo.length > 1 && tokyo.every((v) => v.city === '東京'))
+  assert.equal(search('venue', 'Zepp', '大阪')[0].city, '大阪')
+})
+test('festival completion retains names on both sides of the caret', () => {
+  for (const sep of ['、', ',', '，']) {
+    const s = ['乐队', ' yoru', '乐团'].join(sep)
+    const { start, end, query } = artistToken(s, 6)
+    assert.equal(query, 'yoru')
+    assert.equal(
+      s.slice(0, start) + search('artist', query)[0].name + s.slice(end),
+      ['乐队', 'ヨルシカ', '乐团'].join(sep),
+    )
+  }
+})
