@@ -1827,21 +1827,22 @@ a#download {
   padding: 0 11px;
 }
 .wall-footer {
-  padding: 10px 10px 6px;
-  border: 1px solid #deded9;
-  border-radius: 15px;
-  background: #fff;
+  margin: 0 11px;
+  padding: 12px 0 2px;
+  border-top: 1px solid #191a1f14;
 }
 .wall-footer-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 2px 8px;
-  font-size: 0.88rem;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
 }
 .wall-footer-head b {
   flex: none;
+  font-weight: 500;
+  color: #44454d;
 }
 .wall-footer-head small {
   font-size: 0.73rem;
