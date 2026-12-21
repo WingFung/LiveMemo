@@ -52,6 +52,7 @@ function columnPlan(layout, shows, style) {
   return { choices, auto, cols: choices.includes(style.columns) ? style.columns : auto }
 }
 
+const wallWidth = 232
 const wallAspects = {
   free: ['不限', 0],
   story: ['9:16', 1920],
@@ -71,14 +72,20 @@ function wallGrid(n, cols, style) {
   const [label, target] = wallAspects[style.aspect] || wallAspects.free
   const gap = film ? 107 : 72
   const minGap = film ? 88 : dream ? 69 : 59
-  const natural = Math.ceil(start + 169 + (256 + gap) * rows * ratio)
+  const portraitHeight = (wallWidth * 4) / 3
+  const natural = Math.ceil(start + 169 + (portraitHeight + gap) * rows * ratio)
   const fixedPitch = (target - start - 169) / (rows * ratio)
   const overflow = target > 0 && fixedPitch < minGap + 56
-  const height = target && !overflow ? target : natural
+  const fixed = target && !overflow
+  const height = fixed ? target : natural
   const pitch = (height - start - 169) / (rows * ratio)
-  const caption = Math.max(minGap, gap + Math.min(18, (pitch - 256 - gap) * 0.12))
-  const rowHeight = pitch + (style.content === 'none' ? 151 / (rows * ratio) : 0)
-  const artHeight = rowHeight - caption
+  // Keep fractional rounding in the gap so the uncapped photo is exactly 3:4.
+  const caption = fixed
+    ? Math.max(minGap, gap + Math.min(18, (pitch - 256 - gap) * 0.12))
+    : pitch - portraitHeight
+  const reclaimed = style.content === 'none' ? 151 / (rows * ratio) : 0
+  const rowHeight = pitch + reclaimed
+  const artHeight = pitch - caption + reclaimed
   return { height, cols, rows, ratio, start, step, rowHeight, artHeight, overflow, label }
 }
 function currentWallGrid(shows, style) {
@@ -586,9 +593,9 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const themed =
       {
         rock: [
-          ['#ff5a42', '#22191b', '#fff0d7'],
-          ['#f7edcf', '#272021', '#e93f2e'],
-          ['#252224', '#ffeccf', '#ff5337'],
+          ['#1e224e', '#dadfff', '#8494ff'],
+          ['#c1bfff', '#1a1637', '#5a5bcb'],
+          ['#111522', '#d3dafa', '#9c83eb'],
         ],
         dream: [
           ['#f8d9e6', '#784669', '#fffaf4'],
@@ -675,16 +682,22 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       style,
     )
     size(height)
-    const black = film ? '#1f1d19' : dream ? '#513455' : '#101013',
+    const black = film ? '#1f1d19' : dream ? '#513455' : rock ? '#090b16' : '#101013',
       paper = '#fff8ed',
       colors = classic ? classicColors(style.ground, style.palette) : null,
-      accent = colors?.accent || lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
-      fg = colors?.fg || lightText || paper
+      accent = colors?.accent || lightAccent || (rock ? '#b3bbff' : film ? '#ffb957' : '#ff956e'),
+      fg = colors?.fg || lightText || (rock ? '#f1f3ff' : paper)
     const headerInk = dream || film ? darkText || black : fg
     const headerAccent = dream ? darkAccent || '#a43570' : film ? darkAccent || '#af451b' : accent
     const [
       ,
-      footerFill = dream ? '#fffbff' : film || colors?.dark ? black : rock ? '#ff5036' : paper,
+      footerFill = dream
+        ? '#fffbff'
+        : film || colors?.dark
+          ? black
+          : rock
+            ? gradient(H - 136, 111, '#d8d9ff', '#b5bafc')
+            : paper,
       footerInk = film || colors?.dark ? paper : black,
       footerMark = rock ? black : dream ? '#c1598b' : coral,
     ] = wallBars[style.bar]
@@ -694,39 +707,36 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text('/', 406, 72, 46, 27, accent)
       text(year, 445, 74, 67, 138, fg, 'left', 'italic', serif)
     } else if (rock) {
-      // A two-colour gig flyer with a torn edge and screened ink.
-      const rand = random(73)
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.lineTo(W, 0)
-      c.lineTo(W, 106)
-      for (let x = W; x >= 0; x -= 5) c.lineTo(x, 122 + rand() * 12 + Math.sin(x * 0.014) * 8)
-      c.lineTo(0, 0)
-      c.fillStyle = '#ff492f'
-      c.fill()
-      c.fillStyle = '#101013'
-      c.beginPath()
-      c.moveTo(622, 0)
-      c.lineTo(1080, 0)
-      c.lineTo(1080, 161)
-      c.lineTo(561, 161)
-      c.fill()
-      for (let i = 0; i < 2200; i++) {
-        const x = rand() * 580,
-          y = rand() * 132
-        rect(x, y, rand() * 7, rand() * 1.4, '#1813106a')
-      }
-      for (const x of [0, W - 22]) {
-        for (let j = 0; j * 11 < H - 154; j++) rect(x + (j % 2) * 11, 154 + j * 11, 11, 11, '#ff5138')
-      }
+      // Soft beams cross above the posters and fade into the margins.
+      rect(0, 0, W, H, gradient(0, Math.min(900, H), '#161e56', '#0e1230', black))
       c.save()
-      c.translate(38, 95)
-      c.transform(1, -0.032, -0.16, 1, 0, 0)
-      text(title, 0, 0, 84, 319, black, 'left', '900')
-      text(year, 392, 0, 79, 131, black, 'left', '900')
+      c.globalCompositeOperation = 'screen'
+      for (const [x, angle, width, color] of [
+        [260, 0.81, 130, '#263c98'],
+        [535, 0.86, 175, '#1b328d'],
+        [742, 0.75, 33, '#4454c9'],
+        [687, 0.42, 90, '#462593'],
+        [869, -0.74, 130, '#4734b7'],
+      ]) {
+        c.save()
+        c.translate(x, -36)
+        c.rotate(angle)
+        c.scale(width, 410)
+        const glow = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+        glow.addColorStop(0, color)
+        glow.addColorStop(1, color + '00')
+        rect(-1, -1, 2, 2, glow)
+        c.restore()
+      }
       c.restore()
-      electric(c, 396, 59, 0.46, paper, black)
-      grain(0.09)
+      grain(0.035)
+      c.save()
+      c.translate(48, 105)
+      c.transform(1, 0, -0.18, 1, 0, 0)
+      text(title, 0, 0, 66, 367, gradient(-64, 76, '#ffffff', fg, '#bdc7ef'), 'left', '900')
+      text(year, 395, 0, 67, 158, lightAccent || '#cdd2ff', 'left', 'bold')
+      c.restore()
+      line(48, 134, 1032, 134, '#c8caff77', 1.5)
     } else if (dream) {
       rect(0, 0, W, H, gradient(0, H, '#ffdfea', '#e2dafa', '#cbe7fe', '#ffdae9'))
       const glow = (x, y, r, color) => {
@@ -789,7 +799,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     c.restore()
     for (const [i, s] of groups.entries()) {
       if (cancelled()) return
-      const ref = visibleWallPhoto(s)
+      const ref = wallSource(s)
       const url = ref && artSrc(ref)
       let img
       if (url) {

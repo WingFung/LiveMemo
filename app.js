@@ -237,7 +237,13 @@ function home() {
   let arr = filtered(filters),
     dense = db.dense,
     tags = Object.values(filters).filter(Boolean)
-  return `<header><div class="brand"><img src="logo.svg" alt="">LiveMemo</div><div class="end">${icon('search', 'Search', '搜索')}${icon('filter', 'SlidersHorizontal', '筛选')}</div></header>
+  const makeShare = btn(
+    'share',
+    ic('Share2', 16) + '制作分享图',
+    'home-share',
+    arr.some(inTour) ? '' : 'disabled',
+  )
+  return `<header class="home-head"><div class="brand"><img src="logo.svg" alt="">LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', '搜索')}${icon('filter', 'SlidersHorizontal', '筛选')}</div></header>
  <div class="hero"><button data-a="years" class="yearpick" aria-label="选择年份"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small>${arr.length} 场演出 &nbsp;·&nbsp; ${unique(arr.map((s) => s.city)).length} 座城市</small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="双列海报"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="紧凑总览"')}</div></div>
  ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
  <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
@@ -253,9 +259,7 @@ function home() {
        `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
      )
    })
-   .join(
-     '',
-   )}</div>${!arr.length ? '<p class="empty">没有符合条件的现场</p>' : ''}<div class="foot">${btn('filter', '筛选现场 ' + ic('ChevronDown', 16), 'pill')}</div>`
+   .join('')}</div>${!arr.length ? '<p class="empty">没有符合条件的现场</p>' : ''}`
 }
 function filterSheet() {
   let groups = {
@@ -424,7 +428,7 @@ function me() {
     `<div class="flex profile"><div class="avatar">${esc([...db.name][0] || '我')}</div><div><h1>${esc(db.name)}</h1><small>${db.year}　 /　 ${count} 场演出</small></div></div>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.7')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.8')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -948,9 +952,19 @@ document.addEventListener('click', async (e) => {
     case 'single':
       go('share', { ids: [v] })
       break
-    case 'share':
-      go('share', { past: view.past ?? !!db.options.attended })
+    case 'share': {
+      if (view.page === 'home' && Object.values(filters).some(Boolean)) {
+        const ids = filtered(filters)
+          .filter(inTour)
+          .map((s) => s.id)
+        go('share', { ids })
+      } else {
+        const past =
+          view.past ?? (!!db.options.attended && yearItems().some((s) => statusOf(s) === '已参加'))
+        go('share', { past })
+      }
       break
+    }
     case 'edit':
     case 'manual':
     case 'clone':

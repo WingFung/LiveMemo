@@ -241,7 +241,7 @@ function designPanel(layout, style) {
   if (layout === 'wall') {
     const hints = {
       classic: '可自选底色，文字随底色明暗自动调整',
-      rock: '朱红撕边、闪电与棋盘格，像一张地下演出传单',
+      rock: '深蓝舞台光、银白斜体标题与冷紫色底栏',
       dream: '粉紫珠光、缎带和星芒，配白色相纸边框',
       film: '米色相纸、底片齿孔与逐帧编号',
     }
@@ -608,11 +608,8 @@ function sharePreferences() {
   }
 }
 // The editor and the exported wall share the same image rectangle.
-const wallWidth = 232
 const wallOriginal = (s) => s.members.find((m) => m.art)?.art || ''
 const wallSource = (s) => db.covers[s.id] || wallOriginal(s)
-const visibleWallPhoto = (s) =>
-  !view.illustrated || view.wallExceptions?.includes(s.id) ? wallSource(s) : ''
 function wallPosition(s, ref = wallSource(s), ignoreSaved = false) {
   const local = !ignoreSaved && s.wallCrop?.ref === ref ? s.wallCrop : null
   const fallback = ref === wallOriginal(s) ? s.members.find((m) => m.art === ref)?.crop : null
@@ -660,7 +657,7 @@ function coverSheet(scroll = 0) {
   const cardsHTML = () =>
     cards(shareList())
       .map((s) => {
-        const art = visibleWallPhoto(s)
+        const art = wallSource(s)
         const action = art ? '编辑' : '加海报'
         return btn(
           'reframe:' + s.id,
@@ -670,14 +667,7 @@ function coverSheet(scroll = 0) {
         )
       })
       .join('')
-  sheet(
-    '海报墙封面',
-    btn('illustrate', view.illustrated ? '使用已有海报' : '全部使用几何封面', 'dark') +
-      (view.illustrated
-        ? '<p class="notice">几何封面只用于本次分享，也可以单独换回海报。</p>'
-        : '<p class="notice">点海报调整取景、换图或修改短名称。</p>') +
-      cardsHTML(),
-  )
+  sheet('海报墙封面', '<p class="notice">点海报调整取景、换图或修改短名称。</p>' + cardsHTML())
   const h = wallPreviewHeight()
   for (const cover of modal.querySelectorAll('.wall-mini .cover')) {
     cover.style.aspectRatio = wallWidth + '/' + h
@@ -691,7 +681,7 @@ function editWallPhoto(id, origin) {
   const choices = wallPhotos(s)
   const wallHeight = wallPreviewHeight()
   const scroll = modal.scrollTop
-  const initial = visibleWallPhoto(s)
+  const initial = wallSource(s)
   const sourceName = shareAlias(s, 'wall') || shareName(s)
   let ref = initial,
     frame,
@@ -896,7 +886,6 @@ function editWallPhoto(id, origin) {
     }
     const page = view
     if (!(await save('编辑海报墙')) || page !== view) return
-    if (ref && view.illustrated) view.wallExceptions = unique([...(view.wallExceptions || []), id])
     const active = canvas.isConnected && modal.open
     if (active && origin !== 'list') modal.close()
     if (active && origin === 'zoom') view.returnZoom = scroll
@@ -990,13 +979,6 @@ async function shareAction(a, v) {
     if (await save('保存年度回顾')) toast('已保存至「我的 · 年度回顾」')
   }
   if (a === 'preview' && shareURL) light(shareURL)
-  if (a === 'illustrate') {
-    view.illustrated = !view.illustrated
-    delete view.wallExceptions
-    modal.close()
-    render()
-    return
-  }
   if (a === 'covers') return coverSheet()
   if (a === 'reframe') return editWallPhoto(v, 'list')
   if (a === 'export' && shareBlob) {

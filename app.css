@@ -119,8 +119,42 @@ small,
   height: 44px;
   flex: none;
 }
-.end {
+.home-head .end {
+  display: flex;
+  align-items: center;
   margin-right: -10px;
+}
+.home-share {
+  white-space: nowrap;
+  gap: 5px;
+  padding: 0 12px;
+  min-height: 36px;
+  border-radius: 18px;
+  background: #ce3717;
+  color: white;
+  margin-right: 4px;
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+@media (max-width: 374px) {
+  .home-head .brand {
+    font-size: 1.18rem;
+    gap: 4px;
+  }
+  .home-head .brand img {
+    width: 21px;
+  }
+  .home-share {
+    font-size: 0.76rem;
+    padding: 0 9px;
+    margin-right: 0;
+  }
+  .home-share svg {
+    display: none;
+  }
+  .home-head .icon {
+    width: 40px;
+  }
 }
 main {
   max-width: 570px;
@@ -282,10 +316,6 @@ header i,
   padding: 60px 0;
   text-align: center;
   color: var(--muted);
-}
-.foot {
-  padding: 25px 0 0;
-  text-align: center;
 }
 nav {
   position: fixed;
@@ -1660,21 +1690,17 @@ a#download {
     conic-gradient(#ebad90, #c58986, #766885, #436996, #f5da99, #ebad90);
 }
 .walls .sw-rock {
-  background: repeating-conic-gradient(#ff4b35 0 25%, #171719 0 50%) 0 0 / 5px 5px;
-}
-.walls .sw-rock b {
-  box-shadow: 0 0 0 3px #171719;
+  background: linear-gradient(128deg, #151d52 12%, #465dc6 26%, #303077 31%, #090b16 56%);
+  --split: #101433;
 }
 .walls .sw-rock::before {
-  width: 32px;
-  height: 8px;
-  background: #fd4b34;
-  top: 0;
-  left: 0;
-  transform: skew(-23deg);
+  height: 4px;
+  background: #f1f3ff;
+  transform: skew(-12deg);
+  box-shadow: 9px 0 #b3bbff;
 }
 .walls .sw-rock::after {
-  background: #fd4b34;
+  background: #c7ccff;
 }
 .walls .sw-dream {
   background: linear-gradient(150deg, #ffd9e5, #dcd0fe, #c6e1ff);
@@ -1874,7 +1900,7 @@ a#download {
   box-shadow: 0 0 0 1px var(--red);
 }
 .wall-mini .cover {
-  aspect-ratio: 232/256;
+  aspect-ratio: 3/4;
 }
 .wall-mini > span {
   color: #bf371a;
