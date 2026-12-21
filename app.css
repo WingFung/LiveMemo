@@ -1389,3 +1389,76 @@ a#download {
   background: var(--bg);
   padding-block: 6px;
 }
+.solo .template-strip {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.solo .template-strip button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #eeefec;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 2px;
+  color: #454747;
+  font-weight: 500;
+}
+.solo .template-strip .chosen {
+  border-color: var(--red);
+  background: #fff3ec;
+  color: #bf371a;
+  font-weight: bold;
+}
+.solo .sample {
+  width: 22px;
+  height: 30px;
+  border-radius: 2px;
+  outline: none;
+  flex: none;
+}
+.solo .sample img {
+  width: 100%;
+  height: 75%;
+  object-fit: cover;
+}
+.sample.print {
+  background: linear-gradient(#94999a 0 74%, #22272a 74%);
+}
+.sample.stub {
+  border: 1px solid #c2bfb6;
+  padding: 4px 1px 0;
+  background: linear-gradient(#fffefa 0 20%, #a6aaa3 20% 76%, #fffefa 76%);
+}
+.sample.type {
+  border: 1px solid #c2bfb6;
+  background: linear-gradient(
+    #fffffd 16%,
+    #2c3233 16% 29%,
+    #fffefa 29% 36%,
+    #868586 36% 43%,
+    #fffefa 43% 60%,
+    #ce5626 60% 79%,
+    #fffefa 79%
+  );
+}
+@media (max-width: 365px) {
+  .solo .template-strip button {
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .solo .edit-bar button {
+    font-size: 0.78rem;
+  }
+}
+
+.solo .proof {
+  height: clamp(250px, 53dvh, 620px);
+}
+#modal [data-a^='localArt:'] img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  border-radius: 9px;
+  background: var(--soft);
+}

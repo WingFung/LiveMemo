@@ -31,27 +31,142 @@ const shareList = () =>
     view.ids ? view.ids.includes(s.id) : view.past ? statusOf(s) === '已参加' : inTour(s),
   )
 const styles = {
-  vinyl: ['黑胶', '唱片封面与曲目单，适合纪念一场演出'],
   tickets: ['票根', '每场一张票，连演的每一天单独留念'],
-  sunset: ['落日', '只展示艺人阵容和次数，音乐节按想看的艺人统计'],
+
   journal: ['年表', '按时间排列，保留演出名和音乐节阵容'],
   wall: ['海报墙', '缺少海报时，自动绘制专属封面'],
+  vinyl: ['黑胶', '唱片封面与演出清单'],
+  sunset: ['落日', '艺人阵容和次数，音乐节按想看的艺人统计'],
+}
+const singleStyles = {
+  print: ['原幅', '完整保留海报，信息区配色取自原图'],
+  stub: ['海报票根', '纸质票根，演出信息与海报分区展示'],
+  type: ['纯文字', '只用艺人、演出名和场次排版'],
+}
+function singleImage(s) {
+  return (view.singleArt?.id === s.id && mediaURL(view.singleArt.key)) || src(s)
+}
+function singleCopy(s) {
+  const title = s.title.startsWith(s.artist + ' ') ? s.title.slice(s.artist.length).trim() : s.title
+  return { id: s.id, artist: s.artist, title: s.picks ? s.picks.join('  /  ') : title || s.short }
+}
+function editSingleCopy(s) {
+  const original = singleCopy(s)
+  const copy = view.singleCopy?.id === s.id ? view.singleCopy : original
+  sheet(
+    '单场文字',
+    `<form id="singleText">
+    ${field(s.picks ? '音乐节名称' : '艺人', 'artist', copy.artist, 'required maxlength="100"')}
+    ${field(s.picks ? '想看的艺人' : '演出名', 'title', copy.title, 'maxlength="300"')}
+    <p class="notice">只用于这次分享，不修改演出记录。</p>
+    <div class="flex">${btn('restoreText', '恢复原名', 'pill')}${s.short && !s.picks ? btn('compactText', '用短标题', 'pill') : ''}</div>
+    <button class="primary">应用文字</button></form>`,
+  )
+  const form = $('#singleText')
+  form.querySelector('[data-a=restoreText]').onclick = () => {
+    form.elements.artist.value = original.artist
+    form.elements.title.value = original.title
+  }
+  const short = form.querySelector('[data-a=compactText]')
+  if (short)
+    short.onclick = () => {
+      form.elements.title.value = s.short
+    }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const artist = form.elements.artist.value.trim()
+    if (!artist) return toast('请填写名称')
+    view.singleCopy = { id: s.id, artist, title: form.elements.title.value.trim() }
+    modal.close()
+    render()
+  }
+}
+function singleSettings() {
+  const opts = db.options
+  const flags = [
+    ['noDate', '隐藏日期', !!opts.noDate],
+    ['noCity', '隐藏城市', !!opts.noCity],
+    ['singleVenue', '显示场馆', opts.singleVenue ?? !opts.noCity],
+    ['singleSignature', '显示个人署名', opts.singleSignature !== false],
+  ]
+  sheet(
+    '单场设置',
+    `<form id="singleSettings">
+    ${flags.map(([key, t, on]) => `<label class="row">${t}<input type="checkbox" name="${key}" ${on ? 'checked' : ''}></label>`).join('')}
+    <p class="notice">隐藏选项只影响排版文字。请检查海报本身是否印有日期、地点或个人信息。</p>
+    <button class="primary">应用设置</button></form>`,
+  )
+  $('#singleSettings').onsubmit = async (e) => {
+    e.preventDefault()
+    const f = new FormData(e.target)
+    for (const [key] of flags) db.options[key] = f.has(key)
+    modal.close()
+    await save('修改单场分享设置')
+    render()
+  }
+}
+function singlePicker(s, layout) {
+  const keys = unique([s.art, ...(s.gallery || [])]).filter((key) => storedMedia.has(key))
+  const originalView = view
+  const use = (key) => {
+    view.singleArt = { id: s.id, key }
+    view.layout = layout
+    modal.close()
+    render()
+  }
+  sheet(
+    '选择海报',
+    `<div class="choices">${keys
+      .map((k, i) =>
+        btn(
+          'localArt:' + i,
+          `<img src="${mediaURL(k)}" alt="海报 ${i + 1}">`,
+          singleImage(s) === mediaURL(k) ? 'on' : '',
+        ),
+      )
+      .join('')}</div>
+    <input id="addPoster" type="file" accept="image/*" style="display:none">
+    ${btn('localPhoto', ic('ImagePlus', 18) + '从相册选择', 'primary')}
+    <p class="notice">${s.art ? '新图会存入这场演出的海报图库。选图仅用于本次分享，原海报保持不变。' : '所选图片会保存为这场演出的海报。'}图片仅保存在本机。</p>`,
+  )
+  modal.querySelectorAll('[data-a^="localArt:"]').forEach((el, i) => {
+    el.onclick = () => use(keys[i])
+  })
+  const input = $('#addPoster')
+  const add = modal.querySelector('[data-a=localPhoto]')
+  add.onclick = () => input.click()
+  input.onchange = async () => {
+    const file = input.files[0]
+    input.value = ''
+    if (!file || busy) return
+    add.disabled = true
+    const id = await readPhoto(file)
+    add.disabled = false
+    if (!id || !input.isConnected || view !== originalView || !modal.open || busy || find(s.id) !== s)
+      return
+    storedMedia.set(id, file)
+    s.gallery = unique([...(s.gallery || []), s.art, id].filter(Boolean))
+    if (!s.art) s.art = id
+    if ((await save('添加演出海报')) && view === originalView) use(id)
+  }
 }
 function recommend(shows) {
   const groups = cards(shows)
-  if (shows.length === 1) return 'vinyl'
+  if (shows.length === 1) return singleImage(shows[0]) ? 'print' : 'type'
   if (groups.length >= 3 && groups.filter((s) => db.covers[s.id] || s.art).length >= groups.length / 2)
     return 'wall'
   if (shows.length <= 4) return 'tickets'
-  if (shows.length <= 12 && counts(shows).length >= 4) return 'sunset'
   return 'journal'
 }
 function share() {
   const shows = shareList(),
     best = recommend(shows)
-  const layout = view.layout || best
+  const one = shows.length === 1
+  const choices = one ? singleStyles : styles
+  const layout = Object.hasOwn(choices, view.layout) ? view.layout : best
+  const picture = one && singleImage(shows[0])
   const scope = view.ids ? '自选' : view.past ? '已参加' : '含已购票'
-  const head = topbar('制作分享图')
+  const head = topbar(one ? '单场分享' : '制作分享图')
   const range = btn(
     'chooseShows',
     ic('Tickets', 17) + scope + ' · ' + shows.length + ' 场' + ic('ChevronDown', 15),
@@ -59,32 +174,39 @@ function share() {
   )
   if (!shows.length)
     return head + range + '<p class="notice">当前没有可展示的演出。点上方按钮重新选择场次。</p>'
-  const tools = [
-    ...(layout === 'wall' ? [['covers', 'Image', '封面']] : []),
-    ...(layout === 'sunset' ? [] : [['labels', 'Pencil', '短名称']]),
-    ['name', 'UserRoundPen', '署名'],
-    ['sharePrefs', 'Settings2', '设置'],
-  ]
+  const tools = one
+    ? [
+        ['singleArt', 'ImagePlus', picture ? '海报' : '加海报'],
+        ['singleText', 'Pencil', '文字'],
+        ['name', 'UserRoundPen', '署名'],
+        ['singleSettings', 'Settings2', '设置'],
+      ]
+    : [
+        ...(layout === 'wall' ? [['covers', 'Image', '封面']] : []),
+        ...(layout === 'sunset' ? [] : [['labels', 'Pencil', '短名称']]),
+        ['name', 'UserRoundPen', '署名'],
+        ['sharePrefs', 'Settings2', '设置'],
+      ]
   return (
     head +
-    `<div class="studio">
+    `<div class="studio ${one ? 'solo' : ''}">
     <div class="between">${range}<small id="sizeHint" aria-live="polite">正在排版…</small></div>
     ${btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')}
-    <div class="template-strip" role="group" aria-label="选择模板">${Object.entries(styles)
+    <div class="template-strip" role="group" aria-label="选择模板">${Object.entries(choices)
       .map(([key, [name]]) =>
         btn(
           'layout:' + key,
-          `<i class="sample ${key}" aria-hidden="true"></i>${name}`,
+          `<i class="sample ${key}" aria-hidden="true">${picture && key !== 'type' ? `<img src="${picture}" alt="">` : ''}</i>${name}`,
           key === layout ? 'chosen' : '',
           'aria-pressed="' + (key === layout) + '"',
         ),
       )
       .join('')}</div>
-    <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${styles[layout][1]}</p>
+    <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
     <a id="download" class="center small" download="LiveMemo-${db.year}.jpg"></a>
-    ${!view.ids ? row('archiveYear', 'Bookmark', '存入年度回顾', db.recaps[db.year] ? '更新' : '') : ''}
+    ${!one && !view.ids ? row('archiveYear', 'Bookmark', '存入年度回顾', db.recaps[db.year] ? '更新' : '') : ''}
   </div>`
   )
 }
@@ -164,6 +286,7 @@ function sharePreferences() {
     e.preventDefault()
     const f = new FormData(e.target)
     db.options = {
+      ...opts,
       title: f.get('title').trim() || 'MY LIVE TOUR',
       noCity: f.has('noCity'),
       noDate: f.has('noDate'),
@@ -177,7 +300,16 @@ function sharePreferences() {
   }
 }
 async function shareAction(a, v) {
-  if (a === 'layout' && Object.hasOwn(styles, v)) {
+  if (view.page === 'share' && ['layout', 'singleText', 'singleSettings', 'singleArt'].includes(a)) {
+    const shows = shareList()
+    if (shows.length === 1) {
+      const s = shows[0]
+      if (a === 'singleText') return editSingleCopy(s)
+      if (a === 'singleSettings') return singleSettings()
+      if (a === 'singleArt') return singlePicker(s, view.layout === 'stub' ? 'stub' : 'print')
+      if (!Object.hasOwn(singleStyles, v)) return
+      if (v !== 'type' && !singleImage(s)) return singlePicker(s, v)
+    } else if (!Object.hasOwn(styles, v)) return
     if (v === view.layout) return
     view.layout = v
     render()
@@ -244,7 +376,9 @@ async function prepareShare() {
   shareBlob = null
   try {
     const shows = shareList()
-    const layout = view.layout || recommend(shows)
+    const layout = Object.hasOwn(shows.length === 1 ? singleStyles : styles, view.layout)
+      ? view.layout
+      : recommend(shows)
     const result = await renderPoster(shows, layout, () => token !== shareToken || !el.isConnected)
     if (!result) return
     const { blob, width, height } = result
@@ -258,6 +392,12 @@ async function prepareShare() {
     $('[data-a="export"]').disabled = false
   } catch (e) {
     if (!el.isConnected) return
+    if (e.message === 'poster unavailable' && shareList().length === 1) {
+      toast('海报读取失败，可以换图重试')
+      view.layout = 'type'
+      render()
+      return
+    }
     $('#sizeHint').textContent = '请减少场次后重试'
     toast('图片生成失败，请减少场次或更换模板')
     console.error(e)

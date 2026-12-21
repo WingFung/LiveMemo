@@ -1,6 +1,6 @@
 'use strict'
 
-// Logical dimensions are independent of device pixels. Only the wall reads local images.
+// Logical dimensions are independent of device pixels.
 async function renderPoster(shows, layout, cancelled = () => false) {
   const groups = cards(shows)
   const opts = { ...db.options }
@@ -139,6 +139,181 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     c.lineWidth = width
     c.strokeStyle = color
     c.stroke()
+  }
+  // A single show keeps the complete artwork. The text block grows to fit the title.
+  async function single(style) {
+    const show = shows[0]
+    const print = style === 'stub'
+    const note = style === 'type'
+    const copy = view.singleCopy?.id === show.id ? view.singleCopy : singleCopy(show)
+    const artist = copy.artist
+    const showTitle = copy.title
+    const city = opts.noCity ? '' : show.city
+    const venue = (opts.singleVenue ?? !opts.noCity) && !/待核对|待定/.test(show.venue) ? show.venue : ''
+    const weekday = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(show.start).getUTCDay()]
+    const day = md(show.start)
+    const slot = show.slot ? '（' + show.slot + '）' : ''
+    const metadata = !opts.noDate || city || venue
+    const paper = '#f8f5ed'
+    let base = '#20252b',
+      accent = '#ffa879',
+      img
+    if (!note) {
+      const ref = singleImage(show)
+      if (ref) {
+        img = new Image()
+        img.src = ref
+        try {
+          await img.decode()
+        } catch {
+          img = null
+        }
+      }
+      if (cancelled()) return
+      if (!img) {
+        throw Error('poster unavailable')
+      }
+      // Use the lower edge for the paper surround. Images stay local.
+      const sample = document.createElement('canvas')
+      sample.width = 24
+      sample.height = 12
+      const ctx = sample.getContext('2d')
+      ctx.drawImage(img, 0, 0, 24, 12)
+      const rgba = ctx.getImageData(0, 6, 24, 6).data
+      let weight = 0
+      const rgb = [0, 0, 0]
+      for (let i = 0; i < rgba.length; i += 4) {
+        const w =
+          (rgba[i + 3] / 255) *
+          (1 + Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) - Math.min(rgba[i], rgba[i + 1], rgba[i + 2]))
+        for (let k = 0; k < 3; k++) rgb[k] += rgba[i + k] * w
+        weight += w
+      }
+      if (weight) {
+        const avg = rgb.map((x) => x / weight),
+          max = Math.max(1, ...avg),
+          min = Math.min(...avg)
+        const hue = avg.map((x) => (x - min) / (max - min + 24))
+        const shade = (xs) => 'rgb(' + xs.map(Math.round).join(',') + ')'
+        base = shade(hue.map((x, i) => 13 + 28 * x + avg[i] * 0.052))
+        accent = shade(hue.map((x) => 176 + 80 * x))
+      }
+    }
+    const dark = !print && !note
+    const fg = dark ? '#fffdf7' : '#1c2023'
+    const secondary = dark ? '#dedfdf' : '#494b4d'
+    const lineColor = dark ? '#ffffff55' : '#1c20234d'
+    const spot = dark ? accent : '#c24424'
+    const left = print ? 86 : 56,
+      width = W - 2 * left
+    const maxImgHeight = print ? 1290 : 1510
+    const imgWidth = img
+      ? Math.min(print ? W - 148 : W, (maxImgHeight * img.naturalWidth) / img.naturalHeight)
+      : 0
+    const imgHeight = img ? Math.round((imgWidth * img.naturalHeight) / img.naturalWidth) : 0
+
+    // Wrap text with measured glyph widths instead of horizontally compressing the type.
+    function wrap(value, limit, px, weight, minimum) {
+      if (!value) return { lines: [], px: 0, h: 0 }
+      font(px, weight, sans)
+      const measure = (t) => c.measureText(t).width
+      const size = Math.max(
+        minimum,
+        Math.min(px, Math.floor((px * limit) / Math.max(1, measure(value)))),
+      )
+      font(size, weight, sans)
+      const lines = []
+      let current = ''
+      for (const part of value.match(/「[^」]*」|《[^》]*》|[A-Za-z0-9]+(?:[.’+~-][A-Za-z0-9]+)*|./gu) ||
+        []) {
+        if (current && measure(current + part) > limit && !'。）」】、！'.includes(part)) {
+          lines.push(current.trimEnd())
+          current = ''
+        }
+        if (measure(part) > limit) {
+          for (const ch of part) {
+            if (measure(current + ch) > limit) {
+              lines.push(current)
+              current = ''
+            }
+            current += ch
+          }
+        } else current = (current + part).trimStart()
+      }
+      if (current) lines.push(current)
+      const leading = Math.ceil(size * 1.24)
+      return { lines, px: size, weight, leading, h: lines.length * leading }
+    }
+    function block(obj, x, y, len, color, align = 'left') {
+      obj.lines.forEach((t, i) =>
+        text(t, x, y + obj.px + i * obj.leading, obj.px, len, color, align, obj.weight),
+      )
+    }
+    const head = wrap(artist, width, note ? 106 : 78, 'bold', note ? 63 : 51)
+    const tour = wrap(showTitle, width, note ? 56 : 42, '500', note ? 42 : 34)
+    const captionHeight = head.h + (tour.h ? 12 + tour.h : 0)
+    const locationWidth = opts.noDate ? width : width - (show.slot ? 462 : 390)
+    const cityText = wrap(city, locationWidth, 40, 'bold', 30)
+    const venueText = wrap(venue, locationWidth, 33, '500', 27)
+    const locHeight = cityText.h + venueText.h + (city && venue ? 5 : 0)
+    const metaHeight = metadata ? Math.max(100, locHeight) + 58 : 0
+    const sheetTop = print ? 38 : 0
+    const captionY = note ? 160 : print ? sheetTop + 45 : imgHeight + 39
+    const photoY = print ? captionY + captionHeight + 34 : 0
+    const ruleY = note
+      ? Math.max(opts.noDate ? 470 : 604, captionY + captionHeight + 78)
+      : print
+        ? photoY + imgHeight + 40
+        : captionY + captionHeight + 35
+    const location = wrap([city, venue].filter(Boolean).join('   /   '), width, 46, '600', 34)
+    const locationY = ruleY + (opts.noDate ? 100 : 406)
+    const bottom = note
+      ? Math.max(1120, locationY + location.h + 176)
+      : ruleY + metaHeight + 94 + (print ? 38 : 0)
+    size(bottom)
+    rect(0, 0, W, H, note ? paper : base)
+    if (print) rect(38, sheetTop, W - 76, H - 2 * sheetTop, paper, 12)
+    if (img) c.drawImage(img, (W - imgWidth) / 2, photoY, imgWidth, imgHeight)
+    if (note) {
+      brand(left, 55, fg, spot)
+      if (opts.singleSignature !== false) label(signature, W - left, 81, 28, 580, fg, 'right')
+      line(left, 120, W - left, 120, fg, 3)
+    }
+    block(head, left, captionY, width, fg)
+    block(tour, left, captionY + head.h + 12, width, secondary)
+    if (print) {
+      c.setLineDash([10, 9])
+      line(62, ruleY, W - 62, ruleY, '#2324249c', 2)
+      c.setLineDash([])
+      for (const x of [38, W - 38]) circle(x, ruleY, 24, base)
+    } else line(left, ruleY, W - left, ruleY, note ? fg : lineColor, note ? 3 : 2)
+    if (note) {
+      const y = ruleY + 88
+      if (!opts.noDate) {
+        label(year + '   /   ' + weekday, left, y, 46, width, fg)
+        text(day + slot, left, y + 231, 240, width, spot, 'left', 'bold')
+      }
+      block(location, left, locationY, width, fg)
+      line(left, H - 85, W - left, H - 85, fg, 3)
+      return
+    }
+    if (metadata) {
+      const mid = ruleY + metaHeight / 2
+      if (!opts.noDate) {
+        text(day + slot, left, mid + 7, 73, width - locationWidth - 22, spot, 'left', 'bold')
+        label(year + '   /   ' + weekday, left + 2, mid + 48, 28, 310, fg)
+      }
+      const top = mid - locHeight / 2 - 4
+      const edge = opts.noDate ? left : W - left
+      const align = opts.noDate ? 'left' : 'right'
+      block(cityText, edge, top, locationWidth, fg, align)
+      block(venueText, edge, top + cityText.h + (city ? 5 : 0), locationWidth, secondary, align)
+      line(left, ruleY + metaHeight, W - left, ruleY + metaHeight, lineColor, 1.5)
+    }
+    const foot = ruleY + metaHeight + 31
+    brand(left, foot, fg, spot)
+    if (opts.singleSignature !== false)
+      label(signature, W - left, foot + 24, 26, width - 200, secondary, 'right')
   }
   function vinyl() {
     const one = groups.length === 1
@@ -600,7 +775,8 @@ async function renderPoster(shows, layout, cancelled = () => false) {
     c.restore()
   }
   try {
-    await { vinyl, tickets, sunset, journal, wall }[layout]()
+    if (shows.length === 1 && ['print', 'stub', 'type'].includes(layout)) await single(layout)
+    else await { vinyl, tickets, sunset, journal, wall }[layout]()
     if (cancelled()) return
     const blob = await new Promise((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail(Error('Canvas export failed'))), 'image/jpeg', 0.95),
