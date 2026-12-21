@@ -2,13 +2,24 @@
 
 const wallLooks = { classic: '经典', rock: '摇滚', dream: '绮梦', film: '胶片' }
 const wallGrounds = [
-  ['深黑', '#101013'],
+  ['默认', '#101013'],
+  ['炭灰', '#38383e'],
   ['靛蓝', '#182b47'],
   ['松绿', '#1f4741'],
   ['酒红', '#57283e'],
   ['雾蓝', '#dbe6ef'],
   ['暖白', '#f6f2e9'],
 ]
+// The swatch is a hue. The actual ink is adjusted for each surface it sits on.
+const wallAccents = [
+  ['朱红', '#ff5752'],
+  ['琥珀', '#ffb448'],
+  ['青松', '#49bf90'],
+  ['海蓝', '#589fff'],
+  ['莓紫', '#d474cc'],
+  ['黑白', '#929292'],
+]
+const oldAccents = { ocean: '#589fff', forest: '#49bf90', plum: '#d474cc', mono: '#929292' }
 const decals = {
   none: '留白',
   stamp: '入场章',
@@ -27,11 +38,13 @@ const ticketSwatches = [
 ]
 const wallContent = { stats: '统计', favorite: '年度最爱', stops: '城市足迹', none: '隐藏' }
 const wallBars = {
-  theme: ['随主题'],
+  theme: ['默认'],
   ivory: ['米白', '#fff7e8', '#29221d', '#cd482a'],
   ink: ['墨黑', '#20232c', '#fff7e9', '#ff9d70'],
   ice: ['雾蓝', '#cbdffc', '#142f59', '#3155a2'],
   rose: ['樱粉', '#ffd5e2', '#552541', '#a23963'],
+  mint: ['薄荷', '#bce8d6', '#153b36', '#116459'],
+  honey: ['蜂蜜', '#ffce74', '#382417', '#904415'],
 }
 const decorLabels = { wall: '风格', tickets: '票色', journal: '贴图' }
 function decoration(layout, raw) {
@@ -43,7 +56,13 @@ function decoration(layout, raw) {
       look: pick(wallLooks, raw?.look, 'classic'),
       ground: hex(raw?.ground, wallGrounds[0][1]).toLowerCase(),
       content: pick(wallContent, raw?.content, raw?.bar === 'none' ? 'none' : 'stats'),
-      bar: pick(wallBars, raw?.bar, 'theme'),
+      bar: hex(raw?.bar, pick(wallBars, raw?.bar, 'theme')).toLowerCase(),
+      accent: hex(
+        raw?.accent,
+        typeof raw?.palette === 'string' && Object.hasOwn(oldAccents, raw.palette)
+          ? oldAccents[raw.palette]
+          : 'auto',
+      ).toLowerCase(),
     }
   if (layout === 'tickets')
     return {
@@ -72,13 +91,73 @@ const luminance = (hex) =>
   )
 const contrastRatio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
-function classicColors(ground, palette) {
-  const level = luminance(ground)
-  const dark = level > 0.179
-  const [, ink, accent, paper, spot] = colorSets[palette]
-  const readable = (...colors) => colors.find((v) => v && contrastRatio(level, luminance(v)) >= 4.5)
-  const fg = readable(dark ? ink : paper, dark ? '#19191d' : '#fff8ed', dark ? '#000000' : '#ffffff')
-  return { fg, accent: readable(dark ? accent : spot, dark ? '#a33618' : '#ff956e', fg), dark }
+function readableInk(bg, dark, light) {
+  const level = luminance(bg)
+  const ink = level > 0.179 ? dark : light
+  return contrastRatio(level, luminance(ink)) >= 4.5 ? ink : level > 0.179 ? '#000000' : '#ffffff'
+}
+function accentOn(bg, requested) {
+  const level = luminance(bg)
+  if (contrastRatio(level, luminance(requested)) >= 4.5) return requested
+  // Preserve the hue as far as possible, even on a custom mid-tone background.
+  const target = level > 0.179 ? 0 : 255
+  const base = rgb(requested)
+  for (let step = 1; step <= 20; step++) {
+    const adjusted =
+      '#' +
+      base
+        .map((v) =>
+          Math.round(v + ((target - v) * step) / 20)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    if (contrastRatio(level, luminance(adjusted)) >= 4.5) return adjusted
+  }
+  return target ? '#ffffff' : '#000000'
+}
+function wallColors(style) {
+  const { look, ground, accent, bar } = style
+  const classic = look === 'classic',
+    rock = look === 'rock',
+    dream = look === 'dream',
+    film = look === 'film'
+  const black = film ? '#1f1d19' : dream ? '#513455' : rock ? '#100709' : '#101013'
+  const paper = '#fff8ed'
+  const bg = classic ? ground : film ? '#eee7d6' : black
+  const fg = classic ? readableInk(ground, '#19191d', paper) : rock ? '#fff6ed' : paper
+  const headerInk = dream || film ? black : fg
+  const light = classic && luminance(ground) > 0.179
+  const spot = (surface, fallback) => accentOn(surface, accent === 'auto' ? fallback : accent)
+  const dateInk = dream
+    ? spot('#fff5fd', '#a43570')
+    : spot(classic ? ground : black, rock ? '#ff6359' : film ? '#ffb957' : light ? '#a33618' : '#ff956e')
+  const headerAccent = film ? spot(bg, '#af451b') : rock ? spot('#570b12', '#ff9181') : dateInk
+  const defaultBar = dream ? '#fffbff' : film || light ? black : rock ? '#ff403c' : paper
+  let footerFill, footerInk, footerMark
+  if (bar === 'theme') {
+    footerFill = defaultBar
+    footerInk = film || light ? paper : black
+    footerMark = rock ? black : dream ? '#c1598b' : '#ff5e35'
+  } else if (wallBars[bar]) {
+    ;[, footerFill, footerInk, footerMark] = wallBars[bar]
+  } else {
+    footerFill = bar
+    footerInk = readableInk(bar, '#18181c', '#fffaf3')
+    footerMark = footerInk
+  }
+  return {
+    black,
+    paper,
+    bg,
+    fg,
+    headerInk,
+    headerAccent,
+    dateInk,
+    footerFill,
+    footerInk,
+    footerMark,
+  }
 }
 // Choose one text color across the ticket, keeping even very different gradient stops readable.
 function ticketInk(style, dark, light) {

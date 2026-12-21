@@ -230,6 +230,26 @@ function wallContentHint(content) {
     ...(db.options.noCity ? [] : [counts(shows, false).length + ' 座城市']),
   ].join('　·　')
 }
+function wallColorRow(key, label, value, current, reset, swatches) {
+  const selected = value === reset
+  const custom = !selected && !swatches.some(([, hex, id = hex]) => id === value)
+  const preset = (id, name, hex) =>
+    btn(
+      'formatChoice:' + key + ':' + id,
+      hex ? `<i style="background:${hex}"></i>` : '默认',
+      hex ? 'tone' : 'tone-reset',
+      `aria-label="${name}" title="${name}" aria-pressed="${value === id}"`,
+    )
+  return `<div class="wall-color" role="group" aria-label="${label}">
+    <span>${label}</span>
+    ${preset(reset, '默认')}
+    ${swatches.map(([name, hex, id = hex]) => preset(id, name, hex)).join('')}
+    <label class="tone-picker ${custom ? 'is-custom' : ''}" title="自选${label}">
+      <i style="--tone:${current}"></i><span>自选</span>
+      <input type="color" aria-label="自选${label}" data-color="${key}" value="${current}">
+    </label>
+  </div>`
+}
 function designPanel(layout, style) {
   const choice = (key, value, content, cls = '') =>
     btn(
@@ -239,42 +259,48 @@ function designPanel(layout, style) {
       'aria-pressed="' + (value === style[key]) + '"',
     )
   if (layout === 'wall') {
-    const hints = {
-      classic: '可自选底色，文字随底色明暗自动调整',
-      rock: '深蓝舞台光、银白斜体标题与冷紫色底栏',
-      dream: '粉紫珠光、缎带和星芒，配白色相纸边框',
-      film: '米色相纸、底片齿孔与逐帧编号',
-    }
-    const row = (key, label, options) =>
-      `<div class="wall-option"><span>${label}</span><div class="format-seg" role="group" aria-label="${label}">${Object.entries(
-        options,
-      )
-        .map(([k, v]) => choice(key, k, v))
-        .join('')}</div></div>`
-    const bars = Object.fromEntries(
-      Object.entries(wallBars).map(([key, [label, bg]]) => [
-        key,
-        (bg ? `<i style="background:${bg}"></i>` : '') + label,
-      ]),
+    const colors = wallColors(style)
+    const bars = Object.entries(wallBars)
+      .filter(([id]) => id !== 'theme')
+      .map(([id, [label, hex]]) => [label, hex, id])
+    const classic = style.look === 'classic'
+    const ground = classic
+      ? wallColorRow(
+          'ground',
+          '背景色',
+          style.ground,
+          style.ground,
+          wallGrounds[0][1],
+          wallGrounds.slice(1),
+        )
+      : ''
+    const accent = wallColorRow(
+      'accent',
+      '强调色',
+      style.accent,
+      style.accent === 'auto' ? colors.dateInk : style.accent,
+      'auto',
+      wallAccents,
     )
-    const colors =
-      style.look === 'classic'
-        ? `<div class="wall-option ground-row"><span>底色</span>
-      <div class="ground-swatches">${wallGrounds.map(([name, hex]) => btn('formatChoice:ground:' + hex, `<i style="background:${hex}"></i>`, '', `aria-label="${name}" aria-pressed="${style.ground === hex}"`)).join('')}
-      <label class="pick-ground">自选<i style="background:${style.ground}"></i><input type="color" aria-label="自选底色" data-color="ground" value="${style.ground}"></label></div>
-      </div>`
-        : ''
-    const classic = classicColors(style.ground, style.palette)
-    return `<div class="decisions walls" style="--ground:${style.ground};--contrast:${classic.fg}">${Object.entries(
+    const footer =
+      style.content === 'none'
+        ? ''
+        : wallColorRow('bar', '底栏色', style.bar, colors.footerFill, 'theme', bars)
+    return `<div class="decisions walls" style="--ground:${style.ground};--contrast:${readableInk(style.ground, '#19191d', '#fff8ed')}">${Object.entries(
       wallLooks,
     )
       .map(([k, title]) =>
         choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + title),
       )
-      .join('')}</div>${colors || `<p class="design-hint">${hints[style.look]}</p>`}
-    ${row('content', '底栏', wallContent)}
-    ${style.content === 'none' ? '' : row('bar', '配色', bars)}
-    <p class="wall-note">${wallContentHint(style.content)}</p>`
+      .join('')}</div>
+    <div class="wall-colors">${ground}${accent}</div>
+    <section class="wall-footer" aria-label="底栏">
+      <div class="wall-footer-head"><b>底栏</b><small>${wallContentHint(style.content)}</small></div>
+      <div class="format-seg" role="group" aria-label="底栏内容">${Object.entries(wallContent)
+        .map(([k, v]) => choice('content', k, v))
+        .join('')}</div>
+      ${footer}
+    </section>`
   }
   if (layout === 'tickets') {
     const blend = style.finish === 'blend'
@@ -388,14 +414,18 @@ function typographyPanel(layout, shows, style) {
       ['book', '宋体'],
       ['code', '等宽'],
     ])}
-    ${row(
-      'palette',
-      '字色',
-      Object.entries(colorSets).map(([key, [name, fg, spot]]) => [
-        key,
-        `<i style="background:${spot || '#e74622'}"></i>${name}`,
-      ]),
-    )}
+    ${
+      layout === 'wall'
+        ? ''
+        : row(
+            'palette',
+            '字色',
+            Object.entries(colorSets).map(([key, [name, fg, spot]]) => [
+              key,
+              `<i style="background:${spot || '#e74622'}"></i>${name}`,
+            ]),
+          )
+    }
     ${formatActions('排版')}
   </div>`
 }

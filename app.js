@@ -428,7 +428,7 @@ function me() {
     `<div class="flex profile"><div class="avatar">${esc([...db.name][0] || '我')}</div><div><h1>${esc(db.name)}</h1><small>${db.year}　 /　 ${count} 场演出</small></div></div>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.8')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>个性化</h2>${row('name', 'UserRoundPen', '个人署名', db.name)}${row('labels', 'Pencil', '分享图显示名称')}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.9')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {

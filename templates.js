@@ -28,7 +28,7 @@ function posterStyle(layout, raw = db.options.typography?.[layout]) {
         }
       : {}),
     palette:
-      typeof raw?.palette === 'string' && Object.hasOwn(colorSets, raw.palette)
+      layout !== 'wall' && typeof raw?.palette === 'string' && Object.hasOwn(colorSets, raw.palette)
         ? raw.palette
         : 'original',
   }
@@ -593,9 +593,9 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const themed =
       {
         rock: [
-          ['#1e224e', '#dadfff', '#8494ff'],
-          ['#c1bfff', '#1a1637', '#5a5bcb'],
-          ['#111522', '#d3dafa', '#9c83eb'],
+          ['#511117', '#ffe9d9', '#ff503d'],
+          ['#ff4e39', '#29090a', '#ffdfaa'],
+          ['#200d12', '#ffe9d9', '#f83635'],
         ],
         dream: [
           ['#f8d9e6', '#784669', '#fffaf4'],
@@ -682,41 +682,34 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       style,
     )
     size(height)
-    const black = film ? '#1f1d19' : dream ? '#513455' : rock ? '#090b16' : '#101013',
-      paper = '#fff8ed',
-      colors = classic ? classicColors(style.ground, style.palette) : null,
-      accent = colors?.accent || lightAccent || (rock ? '#b3bbff' : film ? '#ffb957' : '#ff956e'),
-      fg = colors?.fg || lightText || (rock ? '#f1f3ff' : paper)
-    const headerInk = dream || film ? darkText || black : fg
-    const headerAccent = dream ? darkAccent || '#a43570' : film ? darkAccent || '#af451b' : accent
-    const [
-      ,
-      footerFill = dream
-        ? '#fffbff'
-        : film || colors?.dark
-          ? black
-          : rock
-            ? gradient(H - 136, 111, '#d8d9ff', '#b5bafc')
-            : paper,
-      footerInk = film || colors?.dark ? paper : black,
-      footerMark = rock ? black : dream ? '#c1598b' : coral,
-    ] = wallBars[style.bar]
-    rect(0, 0, W, H, classic ? style.ground : film ? '#eee7d6' : black)
+    const {
+      black,
+      paper,
+      bg,
+      fg,
+      headerInk,
+      headerAccent,
+      dateInk: accent,
+      footerFill,
+      footerInk,
+      footerMark,
+    } = wallColors(style)
+    rect(0, 0, W, H, bg)
     if (classic) {
       text(title, 48, 72, 43, 335, fg)
       text('/', 406, 72, 46, 27, accent)
       text(year, 445, 74, 67, 138, fg, 'left', 'italic', serif)
     } else if (rock) {
       // Soft beams cross above the posters and fade into the margins.
-      rect(0, 0, W, H, gradient(0, Math.min(900, H), '#161e56', '#0e1230', black))
+      rect(0, 0, W, H, gradient(0, Math.min(900, H), '#46050d', '#25050a', black))
       c.save()
       c.globalCompositeOperation = 'screen'
       for (const [x, angle, width, color] of [
-        [260, 0.81, 130, '#263c98'],
-        [535, 0.86, 175, '#1b328d'],
-        [742, 0.75, 33, '#4454c9'],
-        [687, 0.42, 90, '#462593'],
-        [869, -0.74, 130, '#4734b7'],
+        [260, 0.81, 130, '#b6130f'],
+        [535, 0.86, 175, '#8f080d'],
+        [742, 0.75, 33, '#ff5f2c'],
+        [687, 0.42, 90, '#cc0824'],
+        [869, -0.74, 130, '#a9140c'],
       ]) {
         c.save()
         c.translate(x, -36)
@@ -733,10 +726,10 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       c.save()
       c.translate(48, 105)
       c.transform(1, 0, -0.18, 1, 0, 0)
-      text(title, 0, 0, 66, 367, gradient(-64, 76, '#ffffff', fg, '#bdc7ef'), 'left', '900')
-      text(year, 395, 0, 67, 158, lightAccent || '#cdd2ff', 'left', 'bold')
+      text(title, 0, 0, 66, 367, gradient(-64, 76, '#ffffff', fg, '#ffcab0'), 'left', '900')
+      text(year, 395, 0, 67, 158, headerAccent, 'left', 'bold')
       c.restore()
-      line(48, 134, 1032, 134, '#c8caff77', 1.5)
+      line(48, 134, 1032, 134, '#ff776888', 1.5)
     } else if (dream) {
       rect(0, 0, W, H, gradient(0, H, '#ffdfea', '#e2dafa', '#cbe7fe', '#ffdae9'))
       const glow = (x, y, r, color) => {
@@ -856,7 +849,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       }
       text(custom(s) || shareName(s), edge, h + 25, 18, w - 2 * edge, ink)
       const spotSpace = opts.noDate ? 0 : !place(s) ? w - edge * 2 : opts.showVenue ? 114 : 149
-      text(date(s), edge, h + 49, 17, spotSpace, dream ? headerAccent : accent)
+      text(date(s), edge, h + 49, 17, spotSpace, accent)
       text(place(s), w - edge, h + 49, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
       c.restore()
     }
