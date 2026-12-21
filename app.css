@@ -1543,9 +1543,6 @@ a#download {
 .format-seg button[data-a$=':book'] {
   font-family: Georgia, 'Songti SC', serif;
 }
-.format-seg button[data-a$=':strong'] {
-  font-weight: bold;
-}
 .format-seg button i {
   width: 8px;
   height: 8px;
@@ -2179,5 +2176,83 @@ a#download {
   }
   .tile-editor .wall-buttons {
     padding-top: 3px;
+  }
+}
+
+.walls .sw-classic {
+  background: var(--ground);
+  --split: var(--ground);
+}
+.walls .sw-classic::before,
+.walls .sw-classic::after {
+  background: var(--contrast);
+}
+.ground-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+}
+.ground-swatches button {
+  width: clamp(28px, 8vw, 36px);
+  height: 40px;
+}
+.ground-swatches button i {
+  width: clamp(21px, 6.3vw, 27px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color);
+  box-shadow: 0 0 0 1px #1f212220;
+}
+.ground-swatches button[aria-pressed='true'] i {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 3px;
+}
+.pick-ground {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  overflow: hidden;
+  position: relative;
+  background: #e9eae7;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 0.79rem;
+  padding: 0 9px;
+  min-height: 37px;
+  margin: 0;
+}
+.pick-ground i {
+  width: 18px;
+  height: 18px;
+  border: 1px solid #2222;
+  border-radius: 50%;
+}
+.pick-ground input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pick-ground:focus-within {
+  outline: 2px solid var(--red);
+}
+.grid-note {
+  color: #ae3518;
+  font-size: 0.78rem;
+  margin: 4px 0 8px 36px;
+}
+@media (max-width: 360px) {
+  .pick-ground {
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 0.72rem;
+  }
+  .ground-row {
+    gap: 2px;
   }
 }

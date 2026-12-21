@@ -1,6 +1,14 @@
 'use strict'
 
-const wallLooks = { classic: '经典黑', rock: '摇滚', dream: '绮梦', film: '胶片' }
+const wallLooks = { classic: '经典', rock: '摇滚', dream: '绮梦', film: '胶片' }
+const wallGrounds = [
+  ['深黑', '#101013'],
+  ['靛蓝', '#182b47'],
+  ['松绿', '#1f4741'],
+  ['酒红', '#57283e'],
+  ['雾蓝', '#dbe6ef'],
+  ['暖白', '#f6f2e9'],
+]
 const decals = {
   none: '留白',
   stamp: '入场章',
@@ -33,6 +41,7 @@ function decoration(layout, raw) {
   if (layout === 'wall')
     return {
       look: pick(wallLooks, raw?.look, 'classic'),
+      ground: hex(raw?.ground, wallGrounds[0][1]).toLowerCase(),
       content: pick(wallContent, raw?.content, raw?.bar === 'none' ? 'none' : 'stats'),
       bar: pick(wallBars, raw?.bar, 'theme'),
     }
@@ -50,19 +59,29 @@ function decoration(layout, raw) {
   }
   return {}
 }
+const rgb = (hex) =>
+  hex
+    .slice(1)
+    .match(/../g)
+    .map((x) => parseInt(x, 16))
+const luminance = (hex) =>
+  rgb(hex).reduce(
+    (sum, v, i) =>
+      sum + [0.2126, 0.7152, 0.0722][i] * (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4),
+    0,
+  )
+const contrastRatio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+
+function classicColors(ground, palette) {
+  const level = luminance(ground)
+  const dark = level > 0.179
+  const [, ink, accent, paper, spot] = colorSets[palette]
+  const readable = (...colors) => colors.find((v) => v && contrastRatio(level, luminance(v)) >= 4.5)
+  const fg = readable(dark ? ink : paper, dark ? '#19191d' : '#fff8ed', dark ? '#000000' : '#ffffff')
+  return { fg, accent: readable(dark ? accent : spot, dark ? '#a33618' : '#ff956e', fg), dark }
+}
 // Choose one text color across the ticket, keeping even very different gradient stops readable.
 function ticketInk(style, dark, light) {
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((x) => parseInt(x, 16))
-  const luminance = (hex) =>
-    rgb(hex).reduce(
-      (sum, v, i) =>
-        sum + [0.2126, 0.7152, 0.0722][i] * (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4),
-      0,
-    )
   const stops = style.finish === 'blend' ? [style.stock, style.end] : [style.stock]
   const levels = stops.map(luminance)
   if (stops.length === 2) {
@@ -80,10 +99,7 @@ function ticketInk(style, dark, light) {
       levels.push(luminance(tone))
     }
   }
-  const contrast = (ink) =>
-    Math.min(
-      ...levels.map((l) => (Math.max(l, luminance(ink)) + 0.05) / (Math.min(l, luminance(ink)) + 0.05)),
-    )
+  const contrast = (ink) => Math.min(...levels.map((l) => contrastRatio(l, luminance(ink))))
   const candidates = [dark, light, '#000000', '#ffffff']
   const ink = candidates.find((v) => contrast(v) >= 4.5)
   if (ink) return { ink, onDark: luminance(ink) > 0.5 }

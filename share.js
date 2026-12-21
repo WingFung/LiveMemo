@@ -214,7 +214,7 @@ function designName(layout, style) {
   return style.finish === 'blend' ? '渐变' : '纯色'
 }
 function wallContentHint(content) {
-  if (content === 'none') return '隐藏底栏后会自动缩短图片'
+  if (content === 'none') return '画幅不变，底栏空间均分给每排海报'
   if (content === 'stops')
     return db.options.noCity
       ? '已隐藏城市，TOUR STOPS 只列出场次和可见日期'
@@ -240,7 +240,7 @@ function designPanel(layout, style) {
     )
   if (layout === 'wall') {
     const hints = {
-      classic: '深黑底色，保留最大的海报面积',
+      classic: '可自选底色，文字随底色明暗自动调整',
       rock: '朱红撕边、闪电与棋盘格，像一张地下演出传单',
       dream: '粉紫珠光、缎带和星芒，配白色相纸边框',
       film: '米色相纸、底片齿孔与逐帧编号',
@@ -257,11 +257,21 @@ function designPanel(layout, style) {
         (bg ? `<i style="background:${bg}"></i>` : '') + label,
       ]),
     )
-    return `<div class="decisions walls">${Object.entries(wallLooks)
+    const colors =
+      style.look === 'classic'
+        ? `<div class="wall-option ground-row"><span>底色</span>
+      <div class="ground-swatches">${wallGrounds.map(([name, hex]) => btn('formatChoice:ground:' + hex, `<i style="background:${hex}"></i>`, '', `aria-label="${name}" aria-pressed="${style.ground === hex}"`)).join('')}
+      <label class="pick-ground">自选<i style="background:${style.ground}"></i><input type="color" aria-label="自选底色" data-color="ground" value="${style.ground}"></label></div>
+      </div>`
+        : ''
+    const classic = classicColors(style.ground, style.palette)
+    return `<div class="decisions walls" style="--ground:${style.ground};--contrast:${classic.fg}">${Object.entries(
+      wallLooks,
+    )
       .map(([k, title]) =>
         choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + title),
       )
-      .join('')}</div><p class="design-hint">${hints[style.look]}</p>
+      .join('')}</div>${colors || `<p class="design-hint">${hints[style.look]}</p>`}
     ${row('content', '底栏', wallContent)}
     ${style.content === 'none' ? '' : row('bar', '配色', bars)}
     <p class="wall-note">${wallContentHint(style.content)}</p>`
@@ -343,13 +353,31 @@ document.addEventListener('change', async (e) => {
 function formatActions(label) {
   return `<div class="format-actions">${btn('formatReset', '恢复默认', 'small')}${btn('formatCancel', '取消', 'plain')}${btn('formatApply', '保存' + label, 'primary')}</div>`
 }
+function wallSizeNote(shows, style, plan) {
+  const n = cards(shows).length
+  const grid = wallGrid(n, plan.cols, style)
+  if (!grid.overflow) return ''
+  const cols = plan.choices.find((c) => !wallGrid(n, c, style).overflow)
+  const tip = cols ? `选 ${cols} 列以上可用 ${grid.label}` : '建议减少所选演出'
+  return `<p class="grid-note">当前行数过多，预览和导出暂用不限比例。${tip}。</p>`
+}
 function typographyPanel(layout, shows, style) {
   const plan = columnPlan(layout, shows, style)
   const row = (key, name, choices, selected = style[key]) =>
     `<div class="format-row"><span>${name}</span><div class="format-seg" role="group" aria-label="${name}">${choices.map(([v, t]) => btn('formatChoice:' + key + ':' + v, t, '', 'aria-pressed="' + (selected === v) + '"')).join('')}</div></div>`
   const auto = plan.choices.includes(style.columns) ? style.columns : 0
   return `<div class="format-box">
+    ${
+      layout === 'wall'
+        ? row(
+            'aspect',
+            '比例',
+            Object.entries(wallAspects).map(([k, v]) => [k, v[0]]),
+          )
+        : ''
+    }
     ${plan.choices.length > 1 ? row('columns', '列数', [[0, '自动'], ...plan.choices.map((v) => [v, v + '列'])], auto) : ''}
+    ${layout === 'wall' ? wallSizeNote(shows, style, plan) : ''}
     ${row('size', '字号', [
       [88, '小'],
       [100, '标准'],
@@ -359,11 +387,6 @@ function typographyPanel(layout, shows, style) {
       ['system', '黑体'],
       ['book', '宋体'],
       ['code', '等宽'],
-    ])}
-    ${row('weight', '字重', [
-      ['auto', '默认'],
-      ['normal', '常规'],
-      ['strong', '加粗'],
     ])}
     ${row(
       'palette',
@@ -465,9 +488,14 @@ function share() {
       <div class="studio formatting ${view.design ? 'designing' : ''}">${proof}${hint}${view.design ? designPanel(layout, style) + formatActions(editing) : typographyPanel(layout, shows, style)}</div>`
   }
   const layoutInfo =
-    plan.choices.length > 1
-      ? (plan.choices.includes(style.columns) ? '' : '自动 · ') + plan.cols + ' 列'
-      : style.size + '%'
+    layout === 'wall' && style.aspect !== 'free'
+      ? (currentWallGrid(shows, style).overflow ? '不限' : wallAspects[style.aspect][0]) +
+        ' · ' +
+        plan.cols +
+        '列'
+      : plan.choices.length > 1
+        ? (plan.choices.includes(style.columns) ? '' : '自动 · ') + plan.cols + ' 列'
+        : style.size + '%'
   return (
     head +
     `<div class="studio ${one ? 'solo' : ''}">
@@ -580,8 +608,7 @@ function sharePreferences() {
   }
 }
 // The editor and the exported wall share the same image rectangle.
-const wallWidth = 232,
-  wallHeight = 256
+const wallWidth = 232
 const wallOriginal = (s) => s.members.find((m) => m.art)?.art || ''
 const wallSource = (s) => db.covers[s.id] || wallOriginal(s)
 const visibleWallPhoto = (s) =>
@@ -597,7 +624,7 @@ function wallPosition(s, ref = wallSource(s), ignoreSaved = false) {
     fit: !!frame?.fit,
   }
 }
-function wallBounds(img, frame) {
+function wallBounds(img, frame, wallHeight) {
   const z =
     (frame.fit ? Math.min : Math.max)(wallWidth / img.naturalWidth, wallHeight / img.naturalHeight) *
     frame.z
@@ -605,8 +632,16 @@ function wallBounds(img, frame) {
     h = z * img.naturalHeight
   return { w, h, x: ((wallWidth - w) * frame.x) / 100, y: ((wallHeight - h) * frame.y) / 100 }
 }
-function drawWallImage(ctx, img, frame) {
-  const { x, y, w, h } = wallBounds(img, frame)
+function wallPickOverlay(ctx, h, photo) {
+  const height = Math.min(h, photo ? 116 : 74)
+  const fade = ctx.createLinearGradient(0, h - height, 0, h)
+  fade.addColorStop(0, 'transparent')
+  fade.addColorStop(1, '#020c21f5')
+  ctx.fillStyle = photo ? fade : '#182337'
+  ctx.fillRect(0, h - height, wallWidth, height)
+}
+function drawWallImage(ctx, img, frame, wallHeight) {
+  const { x, y, w, h } = wallBounds(img, frame, wallHeight)
   ctx.drawImage(img, x, y, w, h)
 }
 function wallPhotos(s) {
@@ -617,6 +652,9 @@ function wallPhotos(s) {
       .filter((m) => m.artist === s.artist)
       .flatMap((m) => [m.art, db.covers[m.id], ...(m.gallery || [])]),
   ]).filter((k) => storedMedia.has(k))
+}
+function wallPreviewHeight() {
+  return currentWallGrid(shareList(), posterStyle('wall', view.format)).artHeight
 }
 function coverSheet(scroll = 0) {
   const cardsHTML = () =>
@@ -640,12 +678,18 @@ function coverSheet(scroll = 0) {
         : '<p class="notice">点海报调整取景、换图或修改短名称。</p>') +
       cardsHTML(),
   )
+  const h = wallPreviewHeight()
+  for (const cover of modal.querySelectorAll('.wall-mini .cover')) {
+    cover.style.aspectRatio = wallWidth + '/' + h
+    cover.style.width = Math.min(54, (88 * wallWidth) / h) + 'px'
+  }
   modal.scrollTop = scroll
 }
 function editWallPhoto(id, origin) {
   const s = cards(shareList()).find((m) => m.id === id)
   if (!s) return
   const choices = wallPhotos(s)
+  const wallHeight = wallPreviewHeight()
   const scroll = modal.scrollTop
   const initial = visibleWallPhoto(s)
   const sourceName = shareAlias(s, 'wall') || shareName(s)
@@ -659,7 +703,7 @@ function editWallPhoto(id, origin) {
     `<div class="crop-title clip">${esc([when(s), s.city, s.artist].join(' · '))}</div>
     <label class="tile-name">短名称<input type="text" maxlength="100" value="${esc(sourceName)}" placeholder="${esc(shareName(s))}" enterkeyhint="done"></label>
     <div class="tile-crop">
-    <div class="wall-stage"><canvas width="696" height="768" aria-label="拖动调整海报位置，双指缩放"></canvas></div>
+    <div class="wall-stage"><canvas width="696" height="${Math.round(wallHeight * 3)}" aria-label="拖动调整海报位置，双指缩放"></canvas></div>
     <p class="design-hint">拖动海报调整位置，双指缩放</p>
     <div class="crop-modes format-seg">
       <button type="button">铺满</button><button type="button">完整显示</button><button type="button">恢复原图位置</button>
@@ -709,27 +753,23 @@ function editWallPhoto(id, origin) {
     select(key)
   }
   const points = new Map()
-  ctx.scale(3, 3)
+  ctx.scale(3, canvas.height / wallHeight)
   const paint = () => {
     ctx.fillStyle = s.tint || '#30344a'
     ctx.fillRect(0, 0, wallWidth, wallHeight)
     if (!img?.naturalWidth) return
-    drawWallImage(ctx, img, frame)
+    drawWallImage(ctx, img, frame, wallHeight)
     if (picks.length) {
-      const fade = ctx.createLinearGradient(0, 140, 0, 256)
-      fade.addColorStop(0, 'transparent')
-      fade.addColorStop(1, '#020c21f5')
-      ctx.fillStyle = fade
-      ctx.fillRect(0, 140, 232, 116)
+      wallPickOverlay(ctx, wallHeight, true)
       ctx.textAlign = 'center'
       ctx.fillStyle = '#cceafa'
       ctx.font = 'bold 13px monospace'
-      ctx.fillText('MY PICKS', 116, 199)
+      ctx.fillText('MY PICKS', 116, Math.max(16, wallHeight - 55))
       ctx.fillStyle = 'white'
       ctx.font = 'bold 20px sans-serif'
-      ctx.fillText(picks.join('  /  '), 116, 233, 219)
+      ctx.fillText(picks.join('  /  '), 116, Math.max(43, wallHeight - 21), 219)
     }
-    const { w, h } = wallBounds(img, frame)
+    const { w, h } = wallBounds(img, frame, wallHeight)
     for (const el of sliders) {
       const k = el.dataset.axis
       el.disabled =
@@ -821,9 +861,9 @@ function editWallPhoto(id, origin) {
     const from = gesture()
     points.set(e.pointerId, pointer(e))
     const to = gesture(),
-      old = wallBounds(img, frame)
+      old = wallBounds(img, frame, wallHeight)
     if (from.span) frame.z = clipValue((frame.z * to.span) / from.span, 1, 3)
-    const { w, h } = wallBounds(img, frame)
+    const { w, h } = wallBounds(img, frame, wallHeight)
     // Keep the point between the fingers under the gesture as the scale changes.
     const position = (delta, offset) =>
       Math.abs(delta) < 0.01 ? 50 : clipValue((offset / delta) * 100, 0, 100)
@@ -890,9 +930,10 @@ function mountWall(el, result, style) {
       'aria-label="更换底栏" style="inset:' + 100 * (last.y + last.h) + '% 4% 0"',
     )
   }
+  const grid = currentWallGrid(shareList(), style)
   const zoom = $('#sizeHint')
   zoom.innerHTML =
-    (view.format ? '导出 ' : '') +
+    (grid.overflow ? '不限 ' : view.format ? '导出 ' : '') +
     result.width +
     ' × ' +
     result.height +

@@ -19,7 +19,14 @@ function posterStyle(layout, raw = db.options.typography?.[layout]) {
     columns: [1, 2, 3, 4, 5, 6].includes(raw?.columns) ? raw.columns : 0,
     size: [88, 100, 112].includes(raw?.size) ? raw.size : 100,
     face: typeof raw?.face === 'string' && Object.hasOwn(typefaces, raw.face) ? raw.face : 'system',
-    weight: ['normal', 'strong'].includes(raw?.weight) ? raw.weight : 'auto',
+    ...(layout === 'wall'
+      ? {
+          aspect:
+            typeof raw?.aspect === 'string' && Object.hasOwn(wallAspects, raw.aspect)
+              ? raw.aspect
+              : 'free',
+        }
+      : {}),
     palette:
       typeof raw?.palette === 'string' && Object.hasOwn(colorSets, raw.palette)
         ? raw.palette
@@ -43,6 +50,40 @@ function columnPlan(layout, shows, style) {
   const first = layout === 'wall' && n > 1 ? 2 : 1
   const choices = Array.from({ length: max - first + 1 }, (_, i) => first + i)
   return { choices, auto, cols: choices.includes(style.columns) ? style.columns : auto }
+}
+
+const wallAspects = {
+  free: ['不限', 0],
+  story: ['9:16', 1920],
+  portrait: ['3:4', 1440],
+  feed: ['4:5', 1350],
+  square: ['1:1', 1080],
+}
+// Resolve the frame once in poster units. A hidden footer gives all its space
+// to the artwork, without changing the selected grid or reserving a blank band.
+function wallGrid(n, cols, style) {
+  const film = style.look === 'film',
+    dream = style.look === 'dream'
+  const rows = Math.ceil(n / cols),
+    step = 1000 / cols,
+    ratio = step / 250
+  const start = style.look === 'classic' ? 111 : film ? 162 + 22 * ratio : 164
+  const [label, target] = wallAspects[style.aspect] || wallAspects.free
+  const gap = film ? 107 : 72
+  const minGap = film ? 88 : dream ? 69 : 59
+  const natural = Math.ceil(start + 169 + (256 + gap) * rows * ratio)
+  const fixedPitch = (target - start - 169) / (rows * ratio)
+  const overflow = target > 0 && fixedPitch < minGap + 56
+  const height = target && !overflow ? target : natural
+  const pitch = (height - start - 169) / (rows * ratio)
+  const caption = Math.max(minGap, gap + Math.min(18, (pitch - 256 - gap) * 0.12))
+  const rowHeight = pitch + (style.content === 'none' ? 151 / (rows * ratio) : 0)
+  const artHeight = rowHeight - caption
+  return { height, cols, rows, ratio, start, step, rowHeight, artHeight, overflow, label }
+}
+function currentWallGrid(shows, style) {
+  const plan = columnPlan('wall', shows, style)
+  return wallGrid(cards(shows).length, plan.cols, style)
 }
 
 // Logical dimensions are independent of device pixels.
@@ -118,8 +159,6 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     return g
   }
   function font(size, weight, family) {
-    if (style.weight === 'strong') weight = 'bold'
-    if (style.weight === 'normal') weight = 'normal'
     c.font = weight + ' ' + size + 'px ' + family
   }
   function text(
@@ -535,7 +574,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     footer(heading, spot)
   }
   // Small, original geometric sleeves for gaps in the poster collection.
-  function sleeve(s, i) {
+  function sleeve(s, i, h) {
     const palettes = [
       ['#153e50', '#a5e6d9', '#fda781'],
       ['#f3ad68', '#902949', '#382641'],
@@ -563,7 +602,14 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         ],
       }[style.look] || palettes
     const [a, b, d] = themed[i % themed.length]
-    rect(0, 0, 232, 256, a)
+    rect(0, 0, 232, h, a)
+    c.save()
+    const titleSpace = Math.min(54, h * 0.32)
+    const picture = h - titleSpace
+    const scale = Math.min(1, picture / 202)
+    c.translate(116, picture / 2)
+    c.scale(scale, scale)
+    c.translate(-116, -101)
     if (style.look === 'rock' && i % 4 === 0) {
       electric(c, 116, 101, 0.88, d, b)
     } else if (style.look === 'dream' && i % 4 === 0) {
@@ -604,34 +650,45 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       star(118, 107, 84, d)
     }
     const dark = style.look === 'classic' && (i % 6 === 0 || i % 6 === 5)
-    rect(0, 202, 232, 54, a)
-    text(s.artist, 116, 238, 26, 212, dark ? cream : b, 'center', 'bold')
-    if (style.look !== 'film') label(pad(i + 1), 12, 23, 14, 50, dark ? cream : b)
+    c.restore()
+    rect(0, picture, 232, titleSpace, a)
+    text(
+      s.artist,
+      116,
+      h - titleSpace * 0.33,
+      Math.min(26, titleSpace * 0.63),
+      212,
+      dark ? cream : b,
+      'center',
+      'bold',
+    )
+    if (style.look !== 'film' && h > 115) label(pad(i + 1), 12, 23, 14, 50, dark ? cream : b)
   }
   async function wall() {
     const rock = style.look === 'rock',
       dream = style.look === 'dream',
       film = style.look === 'film'
     const classic = style.look === 'classic'
-    const rows = Math.ceil(groups.length / cols),
-      step = 1000 / cols,
-      ratio = step / 250
-    const start = classic ? 111 : film ? 162 + 22 * ratio : 164
-    const rowHeight = film ? 363 : 328
-    size(start + (style.content === 'none' ? 18 : 169) + rowHeight * rows * ratio)
+    const { rows, step, ratio, start, rowHeight, artHeight, height } = wallGrid(
+      groups.length,
+      cols,
+      style,
+    )
+    size(height)
     const black = film ? '#1f1d19' : dream ? '#513455' : '#101013',
       paper = '#fff8ed',
-      accent = lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
-      fg = lightText || paper
+      colors = classic ? classicColors(style.ground, style.palette) : null,
+      accent = colors?.accent || lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
+      fg = colors?.fg || lightText || paper
     const headerInk = dream || film ? darkText || black : fg
     const headerAccent = dream ? darkAccent || '#a43570' : film ? darkAccent || '#af451b' : accent
     const [
       ,
-      footerFill = dream ? '#fffbff' : film ? black : rock ? '#ff5036' : paper,
-      footerInk = film ? paper : black,
+      footerFill = dream ? '#fffbff' : film || colors?.dark ? black : rock ? '#ff5036' : paper,
+      footerInk = film || colors?.dark ? paper : black,
       footerMark = rock ? black : dream ? '#c1598b' : coral,
     ] = wallBars[style.bar]
-    rect(0, 0, W, H, film ? '#eee7d6' : black)
+    rect(0, 0, W, H, classic ? style.ground : film ? '#eee7d6' : black)
     if (classic) {
       text(title, 48, 72, 43, 335, fg)
       text('/', 406, 72, 46, 27, accent)
@@ -716,9 +773,11 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       for (let x = 50; x < 1031; x += 10) rect(x, 15, 1.5, x % 50 ? 6 : 12, black)
       for (let row = 0; row < rows; row++) {
         const y = start + row * rowHeight * ratio
-        rect(31, y - 22 * ratio, 1018, 354 * ratio, black, 5)
-        for (const end of [-17, 318]) {
-          for (let j = 0; j < 54; j++) rect(47 + j * 18.45, y + end * ratio, 10, 9 * ratio, '#eee7d6', 2)
+        const edge = Math.min(22, (rowHeight - artHeight - 52) * 0.4)
+        rect(31, y - edge * ratio, 1018, (rowHeight - 6) * ratio, black, 5)
+        for (const end of [-edge + 4, rowHeight - edge - 10 - edge * 0.4]) {
+          for (let j = 0; j < 54; j++)
+            rect(47 + j * 18.45, y + end * ratio, 10, 0.4 * edge * ratio, '#eee7d6', 2)
         }
       }
     }
@@ -743,7 +802,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         }
       }
       const w = wallWidth,
-        h = wallHeight
+        h = artHeight
       c.save()
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - groups.length) * step) / 2 : 0
@@ -771,13 +830,12 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       rect(0, 0, w, h, s.tint || '#30344a', dream ? 10 : classic ? 5 : 0)
       c.clip()
       if (img) {
-        drawWallImage(c, img, wallPosition(s, ref))
-      } else sleeve(s, i)
+        drawWallImage(c, img, wallPosition(s, ref), h)
+      } else sleeve(s, i, h)
       if (picks(s).length) {
-        if (!img) rect(0, 182, w, 74, '#182337')
-        if (img) rect(0, 140, w, 116, gradient(140, 116, 'transparent', '#020c21f5'))
-        label('MY PICKS', 116, 199, 13, 208, '#cceafa', 'center')
-        text(caption(s), 116, 233, 20, 219, lightText || paper, 'center', 'bold')
+        wallPickOverlay(c, h, !!img)
+        label('MY PICKS', 116, Math.max(16, h - 55), 13, 208, '#cceafa', 'center')
+        text(caption(s), 116, Math.max(43, h - 21), 20, 219, lightText || paper, 'center', 'bold')
       }
       c.restore()
       const edge = dream ? 6 : 0,
@@ -786,10 +844,10 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         rect(0, 0, 39, 23, black)
         label(pad(i + 1), 18, 16, 14, 29, accent, 'center')
       }
-      text(custom(s) || shareName(s), edge, 281, 18, w - 2 * edge, ink)
+      text(custom(s) || shareName(s), edge, h + 25, 18, w - 2 * edge, ink)
       const spotSpace = opts.noDate ? 0 : !place(s) ? w - edge * 2 : opts.showVenue ? 114 : 149
-      text(date(s), edge, 305, 17, spotSpace, dream ? headerAccent : accent)
-      text(place(s), w - edge, 305, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
+      text(date(s), edge, h + 49, 17, spotSpace, dream ? headerAccent : accent)
+      text(place(s), w - edge, h + 49, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
       c.restore()
     }
     if (style.content === 'none') return
