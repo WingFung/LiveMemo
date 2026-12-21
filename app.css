@@ -1814,11 +1814,9 @@ a#download {
 .wall-option .format-seg button i {
   border: 1px solid #18182025;
 }
-.wall-option .format-seg button[data-a$=':credit'] {
-  flex: 1.25;
-}
-.wall-option .format-seg button[data-a$=':blank'] {
-  flex: 0.76;
+.wall-option .format-seg button[data-a$=':favorite'],
+.wall-option .format-seg button[data-a$=':stops'] {
+  flex: 1.45;
 }
 .wall-option .format-seg button[data-a$=':theme'] {
   flex: 1.14;
@@ -1914,7 +1912,7 @@ a#download {
   max-width: 94%;
   width: auto;
   height: auto;
-  max-height: clamp(152px, calc(88dvh - 460px - var(--safe)), 366px);
+  max-height: clamp(132px, calc(90dvh - 510px - var(--safe)), 325px);
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -1995,4 +1993,191 @@ a#download {
 .wall-buttons button {
   margin: 0 0 12px;
   min-height: 44px;
+}
+
+/* Match edit targets to the painted sheet, including when its aspect ratio changes. */
+.wall-proof {
+  container-type: size;
+  cursor: default;
+}
+.wall-paper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--aspect);
+  isolation: isolate;
+}
+.wall-proof .wall-paper {
+  width: min(100%, calc(100cqh * var(--aspect, 0.56)));
+}
+.wall-paper > img {
+  width: 100%;
+  height: auto;
+}
+.wall-hit {
+  position: absolute;
+  inset: auto;
+  min-height: 0;
+  min-width: 0;
+  touch-action: manipulation;
+}
+.wall-hit:focus-visible,
+.wall-hit:active {
+  outline: 2px solid white;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--red);
+  background: #fff2;
+}
+@media (hover: hover) {
+  .wall-hit:hover {
+    box-shadow: inset 0 0 0 2px #ffffffe6;
+    background: #ffffff1a;
+  }
+}
+.wall-zoom-btn {
+  min-height: 40px;
+  color: var(--muted);
+  display: inline-flex;
+  gap: 4px;
+}
+.wall-zoom-btn svg {
+  margin-left: 4px;
+  color: var(--ink);
+}
+.formatting .wall-zoom-btn#sizeHint {
+  display: flex;
+  margin: 0 auto 4px;
+}
+.wall-zoom {
+  max-height: 100dvh;
+  height: 100dvh;
+  width: min(100%, 820px);
+  padding: 0 0 var(--safe);
+  border-radius: 0;
+  background: #161619;
+  color: #fff;
+  scrollbar-width: thin;
+}
+.wall-zoom header {
+  position: sticky;
+  top: 0;
+  background: #161619;
+  z-index: 1;
+  margin: 0;
+  padding: calc(6px + env(safe-area-inset-top)) 13px 6px 18px;
+}
+.wall-zoom header h2 {
+  font-size: 0.97rem;
+}
+.tile-editor .crop-title {
+  margin: 0 0 8px;
+  color: var(--muted);
+  text-align: left;
+}
+.tile-editor header {
+  min-height: 44px;
+  margin-bottom: 0;
+}
+.tile-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  margin: 0 0 10px;
+}
+.tile-name input {
+  margin: 0;
+  min-height: 42px;
+  padding: 10px 11px;
+  font-size: 16px;
+}
+.tile-media {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 2px;
+}
+.tile-media .wall-roll {
+  flex: 1;
+  min-width: 0;
+}
+.tile-media .wall-roll:empty {
+  display: none;
+}
+.tile-add {
+  gap: 5px;
+  min-height: 51px;
+  padding: 0 12px;
+  background: #ececea;
+  color: #24242b;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.tile-media:has(.wall-roll:empty) .tile-add {
+  flex: 1;
+}
+.tile-editor .tile-feedback {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+}
+.tile-editor .wall-sliders label {
+  min-height: 32px;
+}
+.tile-editor .wall-sliders input {
+  height: 32px;
+}
+.tile-editor .wall-sliders {
+  margin: 4px 0;
+}
+.tile-editor .wall-buttons button {
+  margin-bottom: 0;
+}
+.tile-editor .wall-buttons {
+  padding-bottom: calc(var(--safe) + 6px);
+}
+@media (max-width: 360px) {
+  .wall-zoom-btn#sizeHint {
+    font-size: 0.68rem;
+    gap: 2px;
+  }
+  .wall-zoom-btn svg {
+    margin-left: 1px;
+  }
+  .wall-proof + .template-strip button {
+    gap: 5px;
+  }
+  .tile-name input {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-height: 740px) {
+  .tile-editor .wall-sliders label,
+  .tile-editor .wall-sliders input {
+    min-height: 26px;
+    height: 26px;
+  }
+  .tile-editor .tile-feedback {
+    font-size: 0.72rem;
+    margin: 2px 0 0;
+  }
+  .tile-editor .wall-stage {
+    padding: 5px 0;
+  }
+  .tile-editor .tile-media,
+  .tile-editor .wall-buttons {
+    margin-top: 3px;
+  }
+  .tile-editor .wall-roll button {
+    width: 42px;
+  }
+  .tile-editor .tile-add {
+    min-height: 43px;
+  }
+  .tile-editor .wall-stage + .design-hint {
+    margin: 4px 0 6px;
+  }
+  .tile-editor .wall-buttons {
+    padding-top: 3px;
+  }
 }

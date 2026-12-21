@@ -56,6 +56,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     year = String(db.year)
   const cities = unique(shows.map((s) => s.city))
   const artists = counts(shows)
+  const regions = []
   const signature = db.name
   const date = (s) => (opts.noDate ? '' : when(s))
   const place = (s) =>
@@ -617,8 +618,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       ratio = step / 250
     const start = classic ? 111 : film ? 162 + 22 * ratio : 164
     const rowHeight = film ? 363 : 328
-    const signed = style.heading === 'credit'
-    size(start + (style.bar === 'none' ? 18 : 169) + rowHeight * rows * ratio)
+    size(start + (style.content === 'none' ? 18 : 169) + rowHeight * rows * ratio)
     const black = film ? '#1f1d19' : dream ? '#513455' : '#101013',
       paper = '#fff8ed',
       accent = lightAccent || (rock ? '#ff5641' : film ? '#ffb957' : '#ff956e'),
@@ -724,34 +724,13 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     }
     c.save()
     c.translate(0, classic ? 0 : film ? 37 : 19)
-    const [fav, n] = artists[0] || []
-    if (signed) {
-      text(signature, 823, 69, 32, 206, headerInk, 'right', 'bold')
-      line(845, 43, 845, 74, headerInk + '65', 2)
-      brand(865, 43, headerInk, headerAccent)
-    } else if (style.heading === 'favorite' && fav && n > 1 && n !== artists[1]?.[1]) {
-      const tours = new Map()
-      for (const s of shows.filter((s) => people(s).includes(fav))) {
-        const t = s.title.match(/「(.+?)」/)?.[1] || s.short || s.title || s.artist
-        tours.set(t, (tours.get(t) || 0) + 1)
-      }
-      text('★ 年度最爱', 602, 51, 17, 98, headerAccent)
-      text(fav, 983, 51, 23, 270, headerInk, 'right')
-      text(n + ' 场', 1031, 51, 19, 44, headerAccent, 'right')
-      text(
-        [...tours].map(([t, k]) => '「' + t + '」 × ' + k).join('  ·  '),
-        1031,
-        81,
-        17,
-        428,
-        headerInk,
-        'right',
-      )
-    } else if (style.heading === 'favorite') label('LIVE ARCHIVE', 1031, 70, 26, 418, headerInk, 'right')
+    text(signature, 823, 69, 32, 206, headerInk, 'right', 'bold')
+    line(845, 43, 845, 74, headerInk + '65', 2)
+    brand(865, 43, headerInk, headerAccent)
     c.restore()
     for (const [i, s] of groups.entries()) {
       if (cancelled()) return
-      const ref = !view.illustrated && wallSource(s)
+      const ref = visibleWallPhoto(s)
       const url = ref && artSrc(ref)
       let img
       if (url) {
@@ -768,7 +747,18 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       c.save()
       const row = Math.floor(i / cols)
       const shift = row === rows - 1 ? ((cols * rows - groups.length) * step) / 2 : 0
-      c.translate(40 + 9 * ratio + (i % cols) * step + shift, start + row * rowHeight * ratio)
+      const left = 40 + (i % cols) * step + shift,
+        top = start + row * rowHeight * ratio
+      // Include the caption in the interactive area. Keep the centered last row aligned.
+      regions.push({
+        id: s.id,
+        label: s.artist + ' · ' + when(s) + ' · ' + s.city,
+        x: left / W,
+        y: top / H,
+        w: step / W,
+        h: (rowHeight * ratio) / H,
+      })
+      c.translate(left + 9 * ratio, top)
       c.scale(ratio, ratio)
       c.save()
       if (dream) {
@@ -802,36 +792,71 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text(place(s), w - edge, 305, 17, w - 2 * edge - spotSpace - 6, ink, 'right')
       c.restore()
     }
-    if (style.bar === 'none') return
+    if (style.content === 'none') return
     const y = H - 136
-    const right = signed ? 1007 : 823
     rect(48, y, 984, 111, footerFill, dream ? 32 : rock ? 0 : 9)
-    label(
-      'TOUR STOPS' + (span ? '   /   ' + span : ''),
-      73,
-      y + (opts.noCity ? 63 : 39),
-      17,
-      424,
-      footerInk,
-    )
-    text(
-      shows.length + ' 场演出',
-      right,
-      y + (opts.noCity ? 65 : 40),
-      22,
-      right - 519,
-      footerInk,
-      'right',
-    )
-    if (!opts.noCity) text(cities.join('　✦　'), 73, y + 84, 23, right - 73, footerInk)
-    if (signed) return
-    for (let j = 6; j < 109; j += 10) rect(849, y + j, 1, 5, footerInk + '77')
-    text(signature, 940, y + 50, 26, 146, footerInk, 'center', 'bold')
-    c.save()
-    c.translate(878, y + 62)
-    c.scale(0.78, 0.78)
-    brand(0, 0, footerInk, footerMark)
-    c.restore()
+    if (style.content === 'stops') {
+      label(
+        'TOUR STOPS' + (span ? '   /   ' + span : ''),
+        76,
+        y + (opts.noCity ? 63 : 39),
+        19,
+        650,
+        footerInk,
+      )
+      text(shows.length + ' 场演出', 1004, y + (opts.noCity ? 65 : 40), 22, 250, footerInk, 'right')
+      if (!opts.noCity) text(cities.join('　✦　'), 76, y + 84, 24, 928, footerInk)
+    } else if (style.content === 'favorite' && artists.length) {
+      const n = artists[0][1]
+      const leaders = artists.filter(([, count]) => count === n).map(([name]) => name)
+      const favorite = leaders[0]
+      const tied = leaders.length > 1
+      star(89, y + 55, 20, footerMark)
+      label('年度最爱', 125, y + 45, 23, 130, footerInk)
+      label('ON REPEAT', 125, y + 78, 16, 130, footerInk)
+      line(268, y + 22, 268, y + 89, footerInk + '50')
+      if (tied) {
+        const more = leaders.length > 3 ? ' 等 ' + leaders.length + ' 组' : ''
+        text(leaders.slice(0, 3).join('  /  ') + more, 300, y + 67, 31, 553, footerInk, 'left', 'bold')
+      } else {
+        const tours = new Map()
+        for (const s of shows.filter((s) => people(s).includes(favorite))) {
+          const t = s.title.match(/「(.+?)」/)?.[1] || s.short || s.title || s.artist
+          tours.set(t, (tours.get(t) || 0) + 1)
+        }
+        const sorted = [...tours].sort((a, b) => b[1] - a[1])
+        const details = sorted
+          .slice(0, 2)
+          .map(([t, k]) => '「' + t + '」 × ' + k)
+          .join('  ·  ')
+        text(favorite, 300, y + 51, 32, 580, footerInk, 'left', 'bold')
+        text(
+          details + (sorted.length > 2 ? '  +' + (sorted.length - 2) : ''),
+          295,
+          y + 85,
+          20,
+          595,
+          footerInk,
+          'left',
+          '500',
+        )
+      }
+      text((tied ? '各 ' : '') + n + ' 场', 998, y + 67, 33, 120, footerInk, 'right', 'bold')
+    } else {
+      const metrics = [
+        [artists.length, '组艺人', 'ARTISTS'],
+        [shows.length, '场演出', 'SHOWS'],
+        ...(!opts.noCity ? [[cities.length, '座城市', 'CITIES']] : []),
+      ]
+      const cell = 984 / metrics.length
+      metrics.forEach(([value, unit, en], i) => {
+        const center = 48 + (i + 0.5) * cell
+        if (i) line(center - cell / 2, y + 26, center - cell / 2, y + 85, footerInk + '55', 2)
+        text(String(value), center - 6, y + 78, 64, 120, footerInk, 'right', 'bold')
+        label(en, center + 12, y + 45, 16, 106, footerInk)
+        text(unit, center + 12, y + 77, 22, 110, footerInk)
+      })
+    }
   }
   try {
     if (shows.length === 1 && ['print', 'stub', 'type'].includes(layout)) await single(layout)
@@ -840,7 +865,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const blob = await new Promise((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail(Error('Canvas export failed'))), 'image/jpeg', 0.95),
     )
-    return { blob, ...outputSize }
+    return { blob, ...outputSize, regions }
   } finally {
     canvas.width = canvas.height = 1
   }

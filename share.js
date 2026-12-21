@@ -50,6 +50,13 @@ document.addEventListener('change', (e) => {
     ? '保存到 ' + (1 + count) + ' 个模板'
     : '保存到' + styles[view.layout][0]
 })
+function assignAlias(s, key, value) {
+  const labels = { ...s.shareLabels }
+  if (value === (db.labels[s.id] || '')) delete labels[key]
+  else labels[key] = value
+  if (Object.keys(labels).length) s.shareLabels = labels
+  else delete s.shareLabels
+}
 async function saveLabels(form) {
   const layout = view.layout
   const targets = Array.from(form.querySelectorAll('[data-sync]:checked'), (el) => el.dataset.sync)
@@ -59,21 +66,14 @@ async function saveLabels(form) {
     const value = input.value.trim()
     edits.set(input.name, value === shareName(find(input.name)) ? '' : value)
   }
-  function assign(s, key, value) {
-    const labels = { ...s.shareLabels }
-    if (value === (db.labels[s.id] || '')) delete labels[key]
-    else labels[key] = value
-    if (Object.keys(labels).length) s.shareLabels = labels
-    else delete s.shareLabels
-  }
   for (const { members } of nameGroups()) {
     const changed = members.filter((s) => edits.has(s.id))
     if (!changed.length) continue
     const value = edits.get(changed[0].id)
     for (const s of members) {
-      if (layout !== 'tickets') assign(s, layout, value)
-      else if (edits.has(s.id)) assign(s, layout, edits.get(s.id))
-      for (const target of targets) assign(s, target, value)
+      if (layout !== 'tickets') assignAlias(s, layout, value)
+      else if (edits.has(s.id)) assignAlias(s, layout, edits.get(s.id))
+      for (const target of targets) assignAlias(s, target, value)
     }
   }
   if (!edits.size || (await save('修改' + styles[layout][0] + '短名称'))) back()
@@ -84,7 +84,7 @@ const shareList = () =>
     view.ids ? view.ids.includes(s.id) : view.past ? statusOf(s) === '已参加' : inTour(s),
   )
 const styles = {
-  wall: ['海报墙', '在「风格」调整右上角和底栏，在「封面」调整取景'],
+  wall: ['海报墙', '点海报换图、取景或改名，点底栏切换内容'],
   tickets: ['票根', '每场一张票，连演的每一天单独留念'],
   journal: ['年表', '按时间排列，保留演出名和音乐节阵容'],
 }
@@ -213,6 +213,23 @@ function designName(layout, style) {
   if (layout === 'journal') return decals[style.decal]
   return style.finish === 'blend' ? '渐变' : '纯色'
 }
+function wallContentHint(content) {
+  if (content === 'none') return '隐藏底栏后会自动缩短图片'
+  if (content === 'stops')
+    return db.options.noCity
+      ? '已隐藏城市，TOUR STOPS 只列出场次和可见日期'
+      : 'TOUR STOPS 按首次到访顺序列出城市'
+  if (content === 'favorite')
+    return counts(shareList()).length
+      ? '按所选演出统计，次数相同的艺人并列显示'
+      : '没有记录艺人，暂时展示统计'
+  const shows = shareList()
+  return [
+    counts(shows).length + ' 组艺人',
+    shows.length + ' 场演出',
+    ...(db.options.noCity ? [] : [counts(shows, false).length + ' 座城市']),
+  ].join('　·　')
+}
 function designPanel(layout, style) {
   const choice = (key, value, content, cls = '') =>
     btn(
@@ -245,9 +262,9 @@ function designPanel(layout, style) {
         choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + title),
       )
       .join('')}</div><p class="design-hint">${hints[style.look]}</p>
-    ${row('heading', '右上角', wallHeadings)}
-    ${row('bar', '底栏', bars)}
-    ${style.heading === 'credit' ? '<p class="wall-note">署名和 LiveMemo 将移至右上角。</p>' : style.bar === 'none' ? '<p class="wall-note">当前不会显示署名和 LiveMemo。</p>' : ''}`
+    ${row('content', '底栏', wallContent)}
+    ${style.content === 'none' ? '' : row('bar', '配色', bars)}
+    <p class="wall-note">${wallContentHint(style.content)}</p>`
   }
   if (layout === 'tickets') {
     const blend = style.finish === 'blend'
@@ -429,8 +446,14 @@ function share() {
         ['name', 'UserRoundPen', '署名'],
         ['sharePrefs', 'Settings2', '设置'],
       ]
-  const proof = btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')
-  const hint = '<small id="sizeHint" aria-live="polite">正在排版…</small>'
+  const proof =
+    layout === 'wall'
+      ? '<div class="proof wall-proof"><div class="wall-paper"><img id="print" alt="海报墙预览"><div class="wall-hits"></div></div></div>'
+      : btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')
+  const hint =
+    layout === 'wall'
+      ? btn('zoomWall', '正在排版…', 'wall-zoom-btn', 'id="sizeHint" disabled')
+      : '<small id="sizeHint" aria-live="polite">正在排版…</small>'
   if (view.format) {
     const editing = view.design ? decorLabels[layout] : '排版'
     const info = view.design
@@ -461,7 +484,7 @@ function share() {
       )
       .join('')}</div>
     ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>${decorLabels[layout]}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>排版</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
-    <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : choices[layout][1]}</p>
+    <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : layout === 'wall' && style.content === 'none' ? '点海报编辑，在「风格」中恢复底栏' : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
     <a id="download" class="center small" download="LiveMemo-${db.year}.jpg"></a>
@@ -561,6 +584,8 @@ const wallWidth = 232,
   wallHeight = 256
 const wallOriginal = (s) => s.members.find((m) => m.art)?.art || ''
 const wallSource = (s) => db.covers[s.id] || wallOriginal(s)
+const visibleWallPhoto = (s) =>
+  !view.illustrated || view.wallExceptions?.includes(s.id) ? wallSource(s) : ''
 function wallPosition(s, ref = wallSource(s), ignoreSaved = false) {
   const local = !ignoreSaved && s.wallCrop?.ref === ref ? s.wallCrop : null
   const fallback = ref === wallOriginal(s) ? s.members.find((m) => m.art === ref)?.crop : null
@@ -588,21 +613,22 @@ function wallPhotos(s) {
   return unique([
     wallOriginal(s),
     wallSource(s),
-    ...db.items.filter((m) => m.artist === s.artist).flatMap((m) => [m.art, ...(m.gallery || [])]),
+    ...db.items
+      .filter((m) => m.artist === s.artist)
+      .flatMap((m) => [m.art, db.covers[m.id], ...(m.gallery || [])]),
   ]).filter((k) => storedMedia.has(k))
 }
 function coverSheet(scroll = 0) {
   const cardsHTML = () =>
     cards(shareList())
       .map((s) => {
-        const art = wallSource(s)
-        const action = art ? '调整' : wallPhotos(s).length ? '选图' : '暂无海报'
+        const art = visibleWallPhoto(s)
+        const action = art ? '编辑' : '加海报'
         return btn(
           'reframe:' + s.id,
           cover({ ...s, art, crop: wallPosition(s) }) +
             `<div class="grow"><b class="clip">${esc(s.artist)}</b><small class="clip">${esc(sub(s))}</small><small>${esc(when(s) + ' · ' + s.city)}</small></div><span>${action}</span>`,
           'mini wall-mini',
-          action === '暂无海报' ? 'disabled' : '',
         )
       })
       .join('')
@@ -610,33 +636,45 @@ function coverSheet(scroll = 0) {
     '海报墙封面',
     btn('illustrate', view.illustrated ? '使用已有海报' : '全部使用几何封面', 'dark') +
       (view.illustrated
-        ? '<p class="notice">仅用于本次分享，原海报会保留。</p>'
-        : '<p class="notice">点海报调整取景或换图。仅用于海报墙。</p>' + cardsHTML()),
+        ? '<p class="notice">几何封面只用于本次分享，也可以单独换回海报。</p>'
+        : '<p class="notice">点海报调整取景、换图或修改短名称。</p>') +
+      cardsHTML(),
   )
   modal.scrollTop = scroll
 }
-function editWallPhoto(id) {
+function editWallPhoto(id, origin) {
   const s = cards(shareList()).find((m) => m.id === id)
   if (!s) return
   const choices = wallPhotos(s)
-  if (!choices.length) return
   const scroll = modal.scrollTop
-  let ref = wallSource(s) || choices[0],
+  const initial = visibleWallPhoto(s)
+  const sourceName = shareAlias(s, 'wall') || shareName(s)
+  let ref = initial,
     frame,
-    img
+    img,
+    upload
   const picks = unique(s.members.flatMap((m) => m.picks || []))
   sheet(
-    '调整海报',
-    `<div class="crop-title clip">${esc(when(s) + ' · ' + s.artist)}</div>
+    '编辑海报',
+    `<div class="crop-title clip">${esc([when(s), s.city, s.artist].join(' · '))}</div>
+    <label class="tile-name">短名称<input type="text" maxlength="100" value="${esc(sourceName)}" placeholder="${esc(shareName(s))}" enterkeyhint="done"></label>
+    <div class="tile-crop">
     <div class="wall-stage"><canvas width="696" height="768" aria-label="拖动调整海报位置，双指缩放"></canvas></div>
     <p class="design-hint">拖动海报调整位置，双指缩放</p>
     <div class="crop-modes format-seg">
       <button type="button">铺满</button><button type="button">完整显示</button><button type="button">恢复原图位置</button>
     </div>
     <div class="wall-sliders">${['z', 'x', 'y'].map((k, i) => `<label>${['缩放', '左右', '上下'][i]}<input type="range" data-axis="${k}" min="${i ? 0 : 1}" max="${i ? 100 : 3}" step="${i ? 1 : 0.01}"><output></output></label>`).join('')}</div>
-    ${choices.length > 1 ? `<div class="wall-roll" aria-label="选择海报">${choices.map((k, i) => `<button type="button" aria-label="${k === wallOriginal(s) ? '原海报' : '备选海报 ' + (i + 1)}"><img src="${mediaURL(k)}" alt="">${k === wallOriginal(s) ? '<span>原图</span>' : ''}</button>`).join('')}</div>` : ''}
-    <div class="controls wall-buttons"><button type="button" class="plain">取消</button><button type="button" class="primary" disabled>保存取景</button></div>`,
+    </div>
+    <input type="file" accept="image/*" id="tileUpload" hidden style="display:none">
+    <div class="tile-media">
+      <button type="button" class="tile-add">${ic('ImagePlus', 18)}${initial ? '相册换图' : '添加海报'}</button>
+      <div class="wall-roll" aria-label="选择海报">${choices.map((k, i) => `<button type="button" aria-label="${k === wallOriginal(s) ? '原海报' : '备选海报 ' + (i + 1)}"><img src="${mediaURL(k)}" alt="">${k === wallOriginal(s) ? '<span>原图</span>' : ''}</button>`).join('')}</div>
+    </div>
+    <p class="design-hint tile-feedback">只更新海报墙，保留收藏里的原图和名称</p>
+    <div class="controls wall-buttons"><button type="button" class="plain">取消</button><button type="button" class="primary" disabled>保存修改</button></div>`,
   )
+  modal.classList.add('tile-editor')
   modal.scrollTop = 0
   const canvas = $('.wall-stage canvas'),
     ctx = canvas.getContext('2d')
@@ -644,6 +682,32 @@ function editWallPhoto(id) {
   const [fill, fit, reset] = modal.querySelectorAll('.crop-modes button')
   const [cancel, apply] = modal.querySelectorAll('.wall-buttons button')
   const thumbs = [...modal.querySelectorAll('.wall-roll button')]
+  const alias = $('.tile-name input'),
+    uploadInput = $('#tileUpload'),
+    add = $('.tile-add')
+  const notice = $('.tile-feedback')
+  alias.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) alias.blur()
+  }
+  add.onclick = () => uploadInput.click()
+  uploadInput.onchange = async () => {
+    const file = uploadInput.files[0]
+    uploadInput.value = ''
+    if (!file || busy || working) return
+    add.disabled = true
+    const previous = ref
+    const key = await readPhoto(file)
+    if (!canvas.isConnected || !modal.open) return
+    add.disabled = false
+    if (previous !== ref) return
+    if (!key) {
+      notice.textContent = '图片无法读取，请选择 25 MB 内的 JPG、PNG 或 WebP'
+      return
+    }
+    upload = { key, file }
+    notice.textContent = '保存后仅在海报墙使用这张图片'
+    select(key)
+  }
   const points = new Map()
   ctx.scale(3, 3)
   const paint = () => {
@@ -677,7 +741,12 @@ function editWallPhoto(id) {
     fill.setAttribute('aria-pressed', !frame.fit)
   }
   const select = (k) => {
+    if (upload && upload.key !== k) {
+      upload = null
+      notice.textContent = '只更新海报墙，保留收藏里的原图和名称'
+    }
     ref = k
+    $('.tile-crop').hidden = !ref
     frame = wallPosition(s, ref)
     apply.disabled = true
     points.clear()
@@ -689,9 +758,16 @@ function editWallPhoto(id) {
         roll.scrollLeft = el.offsetLeft - (roll.clientWidth - el.clientWidth) / 2
       }
     })
+    if (!ref) {
+      img = null
+      apply.disabled = false
+      return
+    }
     const next = new Image()
     img = next
+    const local = upload?.key === ref ? URL.createObjectURL(upload.file) : null
     next.onload = () => {
+      if (local) URL.revokeObjectURL(local)
       if (canvas.isConnected && modal.open && next === img) {
         paint()
         apply.disabled = false
@@ -699,10 +775,11 @@ function editWallPhoto(id) {
       }
     }
     next.onerror = () => {
+      if (local) URL.revokeObjectURL(local)
       if (canvas.isConnected && modal.open && next === img)
         $('.wall-stage + p').textContent = '图片读取失败，请更换海报'
     }
-    next.src = mediaURL(k)
+    next.src = local || mediaURL(k)
     paint()
   }
   thumbs.forEach((el, i) => (el.onclick = () => select(choices[i])))
@@ -758,24 +835,87 @@ function editWallPhoto(id) {
     canvas.onpointercancel =
     canvas.onlostpointercapture =
       (e) => points.delete(e.pointerId)
-  cancel.onclick = () => coverSheet(scroll)
+  cancel.onclick = () => {
+    if (origin === 'list') coverSheet(scroll)
+    else if (origin === 'zoom') zoomWall(scroll)
+    else modal.close()
+  }
   apply.onclick = async () => {
-    if (busy || working || apply.disabled) return
+    if (busy || working || apply.disabled || add.disabled) return
     const show = find(s.id)
-    if (ref === wallOriginal(s)) delete db.covers[s.id]
-    else db.covers[s.id] = ref
-    const base = wallPosition(s, ref, true)
-    if (Object.keys(base).every((k) => frame[k] === base[k])) delete show.wallCrop
-    else show.wallCrop = { ref, ...frame }
-    if (await save('调整海报墙取景')) {
-      render()
-      if (canvas.isConnected && modal.open) coverSheet(scroll)
+    const name = alias.value.trim()
+    if (name !== sourceName)
+      for (const member of s.members) assignAlias(member, 'wall', name === shareName(s) ? '' : name)
+    if (ref) {
+      if (upload?.key === ref) storedMedia.set(ref, upload.file)
+      if (ref === wallOriginal(s)) delete db.covers[s.id]
+      else db.covers[s.id] = ref
+      const base = wallPosition(s, ref, true)
+      if (Object.keys(base).every((k) => frame[k] === base[k])) delete show.wallCrop
+      else show.wallCrop = { ref, ...frame }
     }
+    const page = view
+    if (!(await save('编辑海报墙')) || page !== view) return
+    if (ref && view.illustrated) view.wallExceptions = unique([...(view.wallExceptions || []), id])
+    const active = canvas.isConnected && modal.open
+    if (active && origin !== 'list') modal.close()
+    if (active && origin === 'zoom') view.returnZoom = scroll
+    view.y = scrollY
+    render()
+    if (active && origin === 'list') coverSheet(scroll)
   }
   select(ref)
 }
 
+function mountWall(el, result, style) {
+  const paper = el.closest('.wall-paper')
+  paper.style.setProperty('--aspect', result.width / result.height)
+  const hits = paper.querySelector('.wall-hits')
+  hits.innerHTML = result.regions
+    .map(({ id, label, x, y, w, h }) =>
+      btn(
+        'editTile:' + id,
+        '',
+        'wall-hit',
+        `aria-label="编辑 ${esc(label)}" style="left:${100 * x}%;top:${100 * y}%;width:${100 * w}%;height:${100 * h}%"`,
+      ),
+    )
+    .join('')
+  if (!view.format && style.content !== 'none') {
+    const last = result.regions.at(-1)
+    hits.innerHTML += btn(
+      'formatDesign',
+      '',
+      'wall-hit',
+      'aria-label="更换底栏" style="inset:' + 100 * (last.y + last.h) + '% 4% 0"',
+    )
+  }
+  const zoom = $('#sizeHint')
+  zoom.innerHTML =
+    (view.format ? '导出 ' : '') +
+    result.width +
+    ' × ' +
+    result.height +
+    ic('Maximize2', 14) +
+    '放大编辑'
+  zoom.disabled = false
+}
+function zoomWall(scroll = 0) {
+  const original = $('.wall-paper')
+  if (!original || !shareURL) return
+  const paper = original.cloneNode(true)
+  paper.querySelector('img').removeAttribute('id')
+  const footer = paper.querySelector('[data-a=formatDesign]')
+  if (footer) footer.onclick = () => modal.close()
+  sheet('点海报编辑', '')
+  modal.className = 'wall-zoom'
+  modal.append(paper)
+  modal.scrollTop = scroll
+}
 async function shareAction(a, v) {
+  if (view.page === 'share' && a === 'zoomWall') return zoomWall()
+  if (view.page === 'share' && a === 'editTile')
+    return editWallPhoto(v, modal.classList.contains('wall-zoom') && modal.open ? 'zoom' : 'preview')
   if (view.page === 'share' && a.startsWith('format')) return formatAction(a, v)
   if (view.page === 'share' && ['layout', 'singleText', 'singleSettings', 'singleArt'].includes(a)) {
     const shows = shareList()
@@ -811,12 +951,13 @@ async function shareAction(a, v) {
   if (a === 'preview' && shareURL) light(shareURL)
   if (a === 'illustrate') {
     view.illustrated = !view.illustrated
+    delete view.wallExceptions
     modal.close()
     render()
     return
   }
   if (a === 'covers') return coverSheet()
-  if (a === 'reframe') return editWallPhoto(v)
+  if (a === 'reframe') return editWallPhoto(v, 'list')
   if (a === 'export' && shareBlob) {
     let file = new File([shareBlob], 'LiveMemo-' + db.year + '.jpg', { type: 'image/jpeg' })
     try {
@@ -828,6 +969,8 @@ async function shareAction(a, v) {
   }
 }
 async function prepareShare() {
+  const returnZoom = view.returnZoom
+  delete view.returnZoom
   if (view.design) paintStamps()
   let token = ++shareToken,
     el = $('#print')
@@ -837,11 +980,12 @@ async function prepareShare() {
   try {
     const shows = shareList()
     const layout = currentLayout(shows)
+    const style = posterStyle(layout, view.format)
     const result = await renderPoster(
       shows,
       layout,
       () => token !== shareToken || !el.isConnected,
-      posterStyle(layout, view.format),
+      style,
     )
     if (!result) return
     const { blob, width, height } = result
@@ -849,7 +993,10 @@ async function prepareShare() {
     shareBlob = blob
     shareURL = URL.createObjectURL(blob)
     el.src = shareURL
-    $('#sizeHint').textContent = (view.format ? '导出 ' : '') + width + ' × ' + height + ' · 轻点放大'
+    if (layout === 'wall') mountWall(el, result, style)
+    else
+      $('#sizeHint').textContent = (view.format ? '导出 ' : '') + width + ' × ' + height + ' · 轻点放大'
+    if (returnZoom !== undefined && !modal.open) zoomWall(returnZoom)
     if (view.format) return
     $('#download').href = shareURL
     $('#download').textContent = '直接下载 JPG'

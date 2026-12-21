@@ -17,14 +17,13 @@ const ticketSwatches = [
   ['藤紫', '#d8c6fc', '#ffc9de'],
   ['夜蓝', '#1d3460', '#513767'],
 ]
-const wallHeadings = { favorite: '年度最爱', credit: '署名与应用', blank: '留白' }
+const wallContent = { stats: '统计', favorite: '年度最爱', stops: '城市足迹', none: '隐藏' }
 const wallBars = {
   theme: ['随主题'],
   ivory: ['米白', '#fff7e8', '#29221d', '#cd482a'],
   ink: ['墨黑', '#20232c', '#fff7e9', '#ff9d70'],
   ice: ['雾蓝', '#cbdffc', '#142f59', '#3155a2'],
   rose: ['樱粉', '#ffd5e2', '#552541', '#a23963'],
-  none: ['隐藏'],
 }
 const decorLabels = { wall: '风格', tickets: '票色', journal: '贴图' }
 function decoration(layout, raw) {
@@ -34,7 +33,7 @@ function decoration(layout, raw) {
   if (layout === 'wall')
     return {
       look: pick(wallLooks, raw?.look, 'classic'),
-      heading: pick(wallHeadings, raw?.heading, 'favorite'),
+      content: pick(wallContent, raw?.content, raw?.bar === 'none' ? 'none' : 'stats'),
       bar: pick(wallBars, raw?.bar, 'theme'),
     }
   if (layout === 'tickets')
