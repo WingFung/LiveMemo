@@ -600,11 +600,41 @@ select {
 .pair label {
   margin: 0;
 }
-.pair input {
-  padding: 9px 5px;
+.pair input[type='date'] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  height: 49px;
+  line-height: normal;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .pair input::-webkit-date-and-time-value {
+  width: 100%;
+  margin: 0;
   text-align: center;
+}
+.pair input::-webkit-datetime-edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+/* Keep the picker clickable without shifting the date off center. */
+.pair input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-inline-end: 0;
+  margin: 0;
+  padding: 12px 6px;
+}
+@media (max-width: 359px) {
+  .pair input::-webkit-calendar-picker-indicator {
+    width: 14px;
+    height: 14px;
+    padding-inline: 4px;
+  }
 }
 .choices {
   display: grid;
