@@ -554,7 +554,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.8')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.9')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -1268,15 +1268,23 @@ document.addEventListener('click', async (e) => {
     case 'saveyear':
       download(storedMedia.get(db.recaps[v]), 'LiveMemo-' + v + '.jpg')
       break
-    case 'delete':
-      confirmBox('删除演出', '这场演出将移到回收站，保留 30 天。', 'remove')
+    case 'delete': {
+      const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === draft.id))?.members || []
+      if (siblings.length > 1) sheet('删除演出', '<p class="notice">这组连演共 ' + siblings.length + ' 场。所选演出将移到回收站，保留 30 天。</p>' + btn('remove', '只删除这一天', 'plain') + btn('removeGroup', '删除整组', 'primary') + btn('close', '取消', 'plain'))
+      else confirmBox('删除演出', '这场演出将移到回收站，保留 30 天。', 'remove')
       break
+    }
     case 'remove':
-      db.trash.unshift({ ...find(draft.id), deleted: Date.now() })
-      db.items = db.items.filter((x) => x.id !== draft.id)
+    case 'removeGroup': {
+      const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === draft.id))?.members || []
+      const ids = new Set(a === 'removeGroup' ? siblings.map((m) => m.id) : [draft.id])
+      const removed = db.items.filter((x) => ids.has(x.id))
+      db.trash.unshift(...removed.map((x) => ({ ...x, deleted: Date.now() })))
+      db.items = db.items.filter((x) => !ids.has(x.id))
       modal.close()
       if (await save('删除 · ' + draft.artist)) go('home', {}, true)
       break
+    }
     case 'example':
       if (pasteText.trim()) {
         $('#text').focus()
