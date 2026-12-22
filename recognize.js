@@ -152,10 +152,13 @@ function concertReader(year, items = []) {
         if (!value.includes('\uE000')) titles.push(value)
         rest += ' \uE000 '
       } else if (m[0].startsWith('城市')) s.city = cities.get(key(value)) || value
-      else if (m[0].startsWith('场馆')) s.venue = venues.get(key(value)) || value
+      else if (m[0].startsWith('场馆')) s.venue = value
       else rest += ' ' + value
     }
-    const location = locations.get(key(s.venue))
+    // A local alias can identify a city even when the display name is shared.
+    const alias = key(s.venue)
+    const location = locations.get(alias)
+    s.venue = venues.get(alias) || s.venue
     if (location && s.city && s.city !== location) issues.push('城市与场馆不符')
     if (!s.city && location) s.city = location
     return rest

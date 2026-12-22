@@ -20,6 +20,14 @@ test('shared venue aliases resolve by city, not dictionary order', () => {
   assert.ok(issues.includes('缺城市'))
 })
 
+test('local aliases identify the city before converting to a shared venue name', () => {
+  check('艺人：乐队 场馆：南港SUB 日期：6.1', { city: '台北', venue: 'SUB LIVE' })
+  check('艺人：乐队 场馆：哈尔滨SUB LIVE 日期：6.1', { city: '哈尔滨', venue: 'SUB LIVE' })
+  check('艺人：乐队 场馆：新加坡体育城 日期：6.1', { city: '新加坡', venue: 'National Stadium' })
+  check('乐队《巡演》 北京 National Stadium 6.1', { city: '北京', venue: '国家体育场' })
+  assert.equal(parse('乐队《巡演》 National Stadium 6.1').s.city, '')
+})
+
 test('quotes in a venue name are distinct from title quotes', () => {
   const venue = '华润深圳湾体育中心“春茧”体育馆'
   check('乐队“春茧” ' + venue + ' 6.1', { title: '春茧', city: '深圳', venue })
