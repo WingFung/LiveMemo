@@ -9,6 +9,22 @@ const source = ['vocabulary.js', 'recognize.js']
   .join('\n')
 const reader = vm.runInNewContext(source + '\nconcertReader')
 const parse = reader(2026)
+test('shared venue aliases resolve by city, not dictionary order', () => {
+  check('乐队《巡演》 成都 省体 6.1', { city: '成都', venue: '四川省体育馆' })
+  check('艺人：乐队 场馆：五环体育馆 城市：武汉 日期：6.1', {
+    city: '武汉', venue: '武汉五环体育中心体育馆',
+  })
+  const { s, issues } = parse('乐队《巡演》 奥体中心体育场 6.1')
+  assert.equal(s.venue, '奥体中心体育场')
+  assert.equal(s.city, '')
+  assert.ok(issues.includes('缺城市'))
+})
+
+test('quotes in a venue name are distinct from title quotes', () => {
+  const venue = '华润深圳湾体育中心“春茧”体育馆'
+  check('乐队“春茧” ' + venue + ' 6.1', { title: '春茧', city: '深圳', venue })
+})
+
 function check(line, expected, read = parse) {
   const { s, issues } = read(line)
   assert.equal(issues.length, 0, line + ' ' + issues.join())

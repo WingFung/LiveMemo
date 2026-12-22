@@ -2,14 +2,14 @@
 
 // Prepare this once per editor, including private names only from this device.
 function concertSuggestions(items) {
-  const { key, rows, artists, cities, venues } = concertIndex(items)
+  const { key, rows, artists, cities, venueAt } = concertIndex(items)
   const resolve = (map, value) => map.get(key(value)) || value.trim()
   const cityOf = (value) => resolve(cities, value)
   const used = { artist: new Set(), city: new Set(), venue: new Set() }
   for (const s of items) {
     for (const name of s.picks || [s.artist]) if (name) used.artist.add(resolve(artists, name))
     if (s.city) used.city.add(cityOf(s.city))
-    if (s.venue) used.venue.add(resolve(venues, s.venue))
+    if (s.venue) used.venue.add(venueAt(cityOf(s.city || ''), s.venue))
   }
   const catalog = {}
   for (const [kind, entries] of Object.entries(rows)) {

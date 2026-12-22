@@ -15,15 +15,22 @@ function concertIndex(items = []) {
   const artists = index(artistNames)
   const cities = index(cityNames)
   const locations = new Map(),
-    venues = new Map()
+    venues = new Map(),
+    byCity = new Map()
+  const venueAt = (city, value) => byCity.get(city)?.get(key(value)) || value
   function venue(city, name, ...aliases) {
     const canonical = cities.get(key(city)) || city
-    rows.venue.push([canonical, venues.get(key(name)) || name, ...aliases])
+    if (!byCity.has(canonical)) byCity.set(canonical, new Map())
+    const local = byCity.get(canonical)
+    if (local.has(key(name))) return
+    rows.venue.push([canonical, name, ...aliases])
     for (const alias of [name, ...aliases]) {
       const k = key(alias)
+      local.set(k, name)
       if (locations.has(k) && locations.get(k) !== canonical) locations.set(k, '')
       else locations.set(k, canonical)
-      if (!venues.has(k)) venues.set(k, name)
+      // Keep shared aliases literal until we know the city.
+      venues.set(k, locations.get(k) ? name : alias)
     }
   }
   for (const entry of venueNames) venue(...entry)
@@ -41,13 +48,14 @@ function concertIndex(items = []) {
     }
     if (item.venue && !/待定|核对|未知|^TBA$/i.test(item.venue)) venue(item.city, item.venue)
   }
-  return { norm, key, artists, cities, venues, locations, rows }
+  return { norm, key, artists, cities, venues, locations, rows, venueAt }
 }
 
 // Offline, deterministic recognition. The caller supplies the current year and
 // the device's own records. A missing or ambiguous field never erases the rest.
 function concertReader(year, items = []) {
-  const { norm, key, artists, cities, venues, locations } = concertIndex(items)
+  const { norm, key, artists, cities, venues, locations, venueAt } = concertIndex(items)
+  const quotedVenues = [...venues.keys()].filter((name) => /[“"《「『]/.test(name))
   const clean = (s) =>
     s
       .replace(/\(\s*\)/g, ' ')
@@ -161,7 +169,14 @@ function concertReader(year, items = []) {
       .replace(/[\uE000-\uE002]/g, ' ')
       .replace(/[０-９．／－（）＂～：＠｜]/g, (c) => c.normalize('NFKC'))
       .replace(/^(?:\d{1,3}(?:[、)]|\.(?!\d{1,2}(?:\D|$)))|[-*•]\s+)\s*/, '')
-      .replace(titlePattern, (_, ...parts) => {
+      .replace(titlePattern, (quoted, ...parts) => {
+        // e.g. 华润深圳湾体育中心“春茧”体育场
+        const offset = parts.at(-2), input = parts.at(-1)
+        if (quotedVenues.some((v) => {
+          const i = v.indexOf(key(quoted))
+          return i >= 0 && key(input.slice(0, offset)).endsWith(v.slice(0, i)) &&
+            key(input.slice(offset)).startsWith(v.slice(i))
+        })) return quoted
         titles.push(parts.slice(0, 5).find(Boolean).trim())
         return ' \uE000 '
       })
@@ -213,7 +228,7 @@ function concertReader(year, items = []) {
     const hall = match(text, venues)
     if (hall) {
       s.venue = hall.name
-      s.city = locations.get(hall.alias)
+      s.city = locations.get(hall.alias) || s.city
       const tail = text.slice(hall.end)
       const room = tail.match(/^\s*(?:[·・-]\s*)?(?:hall|ホール|[A-Z0-9]+号馆)\s*[A-Z0-9]+/i)?.[0] || ''
       if (room) s.venue += ' ' + room.trim()
@@ -318,6 +333,7 @@ function concertReader(year, items = []) {
       }
       s.title = pieces.filter(Boolean).join(' ')
     }
+    if (s.city && s.venue) s.venue = venueAt(s.city, s.venue)
     if (s.city && s.venue === s.city) s.venue = ''
     if (s.picks !== null && s.title) {
       s.artist = clean(s.artist + ' ' + s.title)

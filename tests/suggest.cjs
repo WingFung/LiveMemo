@@ -27,7 +27,7 @@ test('venue browsing, same-name halls and city priority', () => {
     { artist: 'Rainbow Band', city: '测试城', venue: '星光剧场' },
     { picks: ['Festival Band'], city: '新城', venue: '星光剧场' },
   ])
-  const halls = local.search('venue', '星光', '新城')
+  const halls = local.search('venue', '星光', '新城').filter((v) => v.name === '星光剧场')
   assert.equal(halls.length, 2)
   assert.equal(halls[0].city, '新城')
   assert.equal(local.search('venue', '', '测试城').length, 1)
@@ -39,6 +39,13 @@ test('venue browsing, same-name halls and city priority', () => {
   const tokyo = search('venue', '', '东京')
   assert(tokyo.length > 1 && tokyo.every((v) => v.city === '東京'))
   assert.equal(search('venue', 'Zepp', '大阪')[0].city, '大阪')
+})
+test('venue aliases preserve both cities and do not duplicate local history', () => {
+  const local = concertSuggestions([{ city: '成都', venue: '省体' }])
+  const hits = local.search('venue', '省体', '成都').filter((v) => v.alias === '省体')
+  assert.deepEqual(Array.from(hits, (v) => v.name), ['四川省体育馆', '山东省体育中心体育场'])
+  assert.equal(search('venue', '五棵松')[0].name, search('venue', 'Cadillac Arena')[0].name)
+  assert.equal(search('venue', '雀跃之地').length, 1)
 })
 test('festival completion retains names on both sides of the caret', () => {
   for (const sep of ['、', ',', '，']) {
