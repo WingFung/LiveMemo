@@ -145,7 +145,7 @@ function wallColors(style) {
   const spot = (surface, fallback) => accentOn(surface, accent === 'auto' ? fallback : accent)
   const dateInk = dream
     ? spot('#fff5fd', '#a43570')
-    : spot(classic ? ground : black, rock ? '#ff6359' : film ? '#ffb957' : light ? '#a33618' : '#ff956e')
+    : spot(classic ? ground : black, rock ? '#ff6359' : film ? '#ffb957' : '#49bf90')
   const headerAccent = film ? spot(bg, '#af451b') : rock ? spot('#570b12', '#ff9181') : dateInk
   const defaultBar = dream ? '#fffbff' : film || light ? black : rock ? '#ff403c' : paper
   let footerFill, footerInk, footerMark

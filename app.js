@@ -554,7 +554,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.9')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.10')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -644,7 +644,7 @@ function edit() {
  <div id="concert" ${festival ? 'hidden' : ''}>${field('演出名称', 'title', s.title, 'maxlength="200"')}${field('卡片短标题', 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field('想看的艺人，用顿号分隔', 'picks', s.picks?.join('、'))}</div>
  <div class="pair">${field('开始日期', 'start', s.start, attr + ' required')}${exists ? '' : field('连演至（选填）', 'end', s.end, attr)}</div>
- <div class="pair show-status"><label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<select name="slot">${['', '日场', '夜场'].map((a) => `<option value="${a}" ${s.slot === a ? 'selected' : ''}>${a || '不区分'}</option>`).join('')}</select></label>
+ <div class="pair show-status"><label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<input name="slot" value="${esc(s.slot || '')}" placeholder="不区分"></label>
  </div>
  ${source ? '' : locationFields}
  <button class="primary">${view.index != null ? '确认记录' : '保存演出'}</button></form>${exists ? btn('delete', '删除这条记录', 'plain red') : ''}`
@@ -664,7 +664,7 @@ function duplicate(s, arr = db.items) {
 function sort() {
   db.items.sort(byDate)
 }
-async function saveEdit(f) {
+async function saveEdit(f, confirmed = false) {
   let v = Object.fromEntries(new FormData(f)),
     fest = v.type === '音乐节'
   let s = {
@@ -685,6 +685,7 @@ async function saveEdit(f) {
   if (!s.artist || !s.city) return toast('请填写名称和城市')
   if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
     return toast('请检查日期，连续演出最多 366 天')
+  if (!confirmed && (view.index != null || !find(s.id)) && dates(s).length > 7) return confirmBox('确认添加演出', '将添加 ' + dates(s).length + ' 场演出，确定继续吗？', 'confirmAddMany')
   if (view.index != null) {
     const { line, skip } = review[view.index]
     review.splice(view.index, 1, ...separate(s).map((s) => ({ s, line, skip })))
@@ -695,7 +696,16 @@ async function saveEdit(f) {
     other = parts.map((x) => duplicate(x)).find(Boolean)
   if (other) return sheet('已有相同记录', mini(other) + btn('close', '继续编辑', 'plain'))
   const existing = find(s.id)
-  if (existing) db.items[db.items.indexOf(existing)] = s
+  if (existing) {
+    const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === existing.id))?.members || [existing]
+    const keys = ['artist', 'title', 'city', 'venue', 'short', 'picks', 'art', 'crop', 'tint']
+    const changed = keys.filter((key) => JSON.stringify(s[key]) !== JSON.stringify(existing[key]))
+    const updates = siblings.map((m) => m.id === existing.id ? s : { ...m, ...Object.fromEntries(changed.map((key) => [key, s[key]])) })
+    const proposed = db.items.map((m) => updates.find((x) => x.id === m.id) || m)
+    const conflict = updates.map((m) => duplicate(m, proposed)).find(Boolean)
+    if (conflict) return sheet('已有相同记录', mini(conflict) + btn('close', '继续编辑', 'plain'))
+    db.items = proposed
+  }
   else db.items.push(...parts)
   sort()
   filters = {}
@@ -1268,6 +1278,7 @@ document.addEventListener('click', async (e) => {
     case 'saveyear':
       download(storedMedia.get(db.recaps[v]), 'LiveMemo-' + v + '.jpg')
       break
+    case 'confirmAddMany': modal.close(); await saveEdit($('#editor'), true); break
     case 'delete': {
       const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === draft.id))?.members || []
       if (siblings.length > 1) sheet('删除演出', '<p class="notice">这组连演共 ' + siblings.length + ' 场。所选演出将移到回收站，保留 30 天。</p>' + btn('remove', '只删除这一天', 'plain') + btn('removeGroup', '删除整组', 'primary') + btn('close', '取消', 'plain'))

@@ -247,7 +247,7 @@ function verifyState(state) {
         s.end === s.start,
     )
     check(
-      ['', '日场', '夜场'].includes(s.slot) &&
+      str(s.slot) &&
         statuses.includes(s.status) &&
         /^#[a-f0-9]{6}$/i.test(s.tint),
     )
