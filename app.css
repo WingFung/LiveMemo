@@ -2896,6 +2896,11 @@ dialog .choices:empty:has(+ .poster-actions) {
 #posterSearch input {
   padding-inline: 12px;
 }
+.poster-sites {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 8px;
+}
 #posterSearch a {
   display: grid;
   place-items: center;
@@ -2908,6 +2913,30 @@ dialog .choices:empty:has(+ .poster-actions) {
 }
 #posterSearch a:not([href]) {
   opacity: 0.45;
+}
+.poster-prompt {
+  margin-top: 16px;
+  padding: 2px 14px 14px;
+  border-radius: 14px;
+  background: white;
+  font-size: 0.9rem;
+}
+.poster-prompt > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.poster-prompt button {
+  gap: 5px;
+  min-height: 44px;
+  color: var(--theme-ink);
+  font-weight: 600;
+}
+.poster-prompt p {
+  line-height: 1.6;
+  -webkit-user-select: text;
+  user-select: text;
 }
 #posterSearch .notice {
   margin: 12px 0;

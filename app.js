@@ -554,7 +554,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.7')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.8')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -888,17 +888,22 @@ function posterActions(action) {
   </div>
   <section id="posterSearch" hidden>
     <label>搜索关键词<input type="search" autocomplete="off" placeholder="输入艺人或演出名称"></label>
-    <div class="pair"></div>
-    <p class="notice">选平台后将在新页面搜索。保存图片后，回到这里从相册选择。</p>
+    <div class="poster-sites"></div>
+    <div class="poster-prompt">
+      <div><b>AI 搜索提示词</b><button type="button" aria-live="polite"></button></div>
+      <p></p>
+    </div>
+    <p class="notice">可复制到 AI 应用中搜索。找到海报后，保存到相册再回来选择。</p>
   </section>`
 }
 function setupPosterSearch(artist, title) {
   const toggle = modal.querySelector('[aria-controls="posterSearch"]')
   const panel = $('#posterSearch')
   const input = panel.querySelector('input')
+  const prompt = panel.querySelector('.poster-prompt p')
+  const copy = panel.querySelector('.poster-prompt button')
   const sites = [
     ['必应图片', 'https://www.bing.com/images/search?q='],
-    ['百度图片', 'https://image.baidu.com/search/index?tn=baiduimage&word='],
     ['Google 图片', 'https://www.google.com/search?udm=2&q='],
     ['X 图片', 'https://x.com/search?f=image&q='],
   ]
@@ -907,11 +912,33 @@ function setupPosterSearch(artist, title) {
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
     link.textContent = label
-    panel.querySelector('.pair').append(link)
+    panel.querySelector('.poster-sites').append(link)
     return link
   })
+  copy.onclick = async () => {
+    const text = prompt.textContent
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
+      else {
+        // Local HTTP previews may not expose the Clipboard API.
+        window.getSelection().selectAllChildren(prompt)
+        if (!document.execCommand('copy')) throw new Error()
+        window.getSelection().removeAllRanges()
+      }
+      if (prompt.textContent === text) copy.innerHTML = ic('Check', 16) + '已复制'
+    } catch {
+      if (!prompt.isConnected || prompt.textContent !== text) return
+      window.getSelection()?.selectAllChildren(prompt)
+      copy.textContent = '请长按下方文字复制'
+    }
+  }
   const sync = () => {
     const q = input.value.trim()
+    copy.disabled = !q
+    copy.innerHTML = ic('Copy', 16) + '复制'
+    prompt.textContent = q
+      ? `请从官网或官方社媒查找「${q}」的高清演出海报，优先竖版。请提供原图链接和出处，不要生成图片。`
+      : '输入艺人或演出名称后，这里会显示搜索提示词。'
     links.forEach((link, i) => {
       if (q) link.href = sites[i][1] + encodeURIComponent(q)
       else link.removeAttribute('href')
