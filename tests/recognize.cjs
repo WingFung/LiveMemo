@@ -126,6 +126,14 @@ test('explicit fields and times are not mixed into names', () => {
 })
 
 test('ticket listings, city-prefixed venues, and names that extend an alias', () => {
+  check('信义Legacy MAX 新乐队《春》 5.2', {
+    artist: '新乐队', city: '台北', venue: 'Legacy MAX',
+  })
+  check('Yellow Dragon Sports Center Stadium 新乐队《春》 5.2', {
+    artist: '新乐队', city: '杭州', venue: '黄龙体育中心体育场',
+  })
+  check('YELLOW《春》 台北 5.2', { artist: '黄宣', city: '台北' })
+  check('信《春》 台北 5.2', { artist: '信', city: '台北' })
   check('2026.05.02(周六) 19:30 广州体育馆 新乐队《春》', {
     artist: '新乐队',
     city: '广州',

@@ -221,7 +221,9 @@ function concertReader(year, items = []) {
       )
     }
 
-    const known = !s.artist && s.picks === null && match(text, artists, true)
+    let known = !s.artist && s.picks === null && match(text, artists, true)
+    // A venue printed first may begin with an artist alias (信, YELLOW).
+    if (known && match(text, venues, true)?.end > known.end) known = null
     const artistPrefix =
       known && text.slice(0, known.end) + (/^\s/.test(text.slice(known.end)) ? ' ' : '')
     if (known) {

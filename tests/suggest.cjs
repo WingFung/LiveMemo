@@ -10,6 +10,16 @@ const { concertSuggestions, artistToken } = vm.runInNewContext(
   source + '\n;({concertSuggestions,artistToken})',
 )
 const { search } = concertSuggestions([])
+test('Chinese artist aliases lead to one suggestion per act', () => {
+  for (const alias of ['草東沒有派對', 'No Party For Cao Dong', '草东没有派对乐队']) {
+    const hits = search('artist', alias)
+    assert.equal(hits.length, 1)
+    assert.equal(hits[0].name, '草东没有派对')
+  }
+  assert.equal(search('artist', '羽·泉')[0].name, '羽泉')
+  assert.equal(search('artist', '房东的猫').length, 1)
+  assert.equal(search('artist', '孫燕姿')[0].name, search('artist', 'Stefanie Sun')[0].name)
+})
 test('aliases, case, width and partial words yield canonical names', () => {
   assert.equal(search('artist', 'ｚｔｍ')[0].name, 'ずっと真夜中でいいのに。')
   assert.equal(search('artist', '米津玄师')[0].name, '米津玄師')
