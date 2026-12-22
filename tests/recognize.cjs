@@ -111,6 +111,16 @@ test('festival editions do not become dates; absent cities stay blank', () => {
   assert.ok(issues.includes('缺城市'))
 })
 
+test('artist spelling and lineup punctuation survive pasted listings', () => {
+  check('LISA《Live》首尔 5.2', { artist: 'LISA' })
+  check('LiSA《Live》東京 5.2', { artist: 'LiSA' })
+  check('艺人：리사 城市：首尔 日期：5.2', { artist: 'LISA' })
+  check('도경수《Live》首尔 5.2', { artist: 'D.O.' })
+  check('CDJ 26/27 (LiSA、LISA、CAR, THE GARDEN, (G)I-DLE、Broccoli, You Too?) 東京 12.26', {
+    picks: ['LiSA', 'LISA', 'CAR, THE GARDEN', '(G)I-DLE', 'Broccoli, You Too?'],
+  })
+})
+
 test('explicit fields and times are not mixed into names', () => {
   check('艺人：New Group 演出名：The Show 日期：6/1 城市：杭州 场馆：黄龙体育中心', {
     artist: 'New Group',

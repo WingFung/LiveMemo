@@ -2,12 +2,12 @@
 
 // Prepare this once per editor, including private names only from this device.
 function concertSuggestions(items) {
-  const { key, rows, artists, cities, venueAt } = concertIndex(items)
+  const { key, rows, artistOf, cities, venueAt } = concertIndex(items)
   const resolve = (map, value) => map.get(key(value)) || value.trim()
   const cityOf = (value) => resolve(cities, value)
   const used = { artist: new Set(), city: new Set(), venue: new Set() }
   for (const s of items) {
-    for (const name of s.picks || [s.artist]) if (name) used.artist.add(resolve(artists, name))
+    for (const name of s.picks || [s.artist]) if (name) used.artist.add(artistOf(name))
     if (s.city) used.city.add(cityOf(s.city))
     if (s.venue) used.venue.add(venueAt(cityOf(s.city || ''), s.venue))
   }
@@ -29,6 +29,7 @@ function concertSuggestions(items) {
       current = cityOf(location)
     if (!q && !(kind === 'venue' && current)) return []
     const hits = []
+    const preferred = kind === 'artist' && artistOf(value)
     for (const { name, city, aliases, terms, prior } of catalog[kind]) {
       const local = !!city && city === current
       if (!q && !local) continue
@@ -41,7 +42,10 @@ function concertSuggestions(items) {
           alias = i ? aliases[i - 1] : ''
         }
       }
-      if (rank < 3) hits.push({ name, city, alias, score: rank * 4 + (local ? 0 : 2) + (prior ? 0 : 1) })
+      if (rank < 3) {
+        const score = rank * 4 + (local || name === preferred ? 0 : 2) + (prior ? 0 : 1)
+        hits.push({ name, city, alias, score })
+      }
     }
     return hits.sort((a, b) => a.score - b.score).slice(0, q ? 8 : 20)
   }
@@ -50,10 +54,7 @@ function concertSuggestions(items) {
 
 // Complete only the artist under the caret in a festival lineup.
 function artistToken(value, caret) {
-  const before = value.slice(0, caret)
-  const start = before.search(/[^、，,]*$/)
-  const end = caret + value.slice(caret).match(/^[^、，,]*/)[0].length
-  return { start, end, query: value.slice(start, end).trim() }
+  return lineupTokens(value).find(({ end }) => end >= caret)
 }
 
 function attachSuggestions(form, items) {

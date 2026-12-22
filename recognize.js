@@ -1,5 +1,24 @@
 'use strict'
 
+// Preserve commas inside known stage names when editing or pasting a lineup.
+const lineupKey = (s) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+const commaNames = new Set(artistNames.flat().filter((a) => /[,，]/.test(a)).map(lineupKey))
+function lineupTokens(value, allowSlash = false) {
+  const tokens = []
+  let start = 0
+  for (const part of value.split(allowSlash ? /[、，,/]/ : /[、，,]/)) {
+    const end = start + part.length
+    const prev = tokens.at(-1)
+    if (prev && commaNames.has(lineupKey(value.slice(prev.start, end)))) {
+      start = prev.start
+      tokens.pop()
+    }
+    tokens.push({ start, end, query: value.slice(start, end).trim() })
+    start = end + 1
+  }
+  return tokens
+}
+
 // One local index for both pasted text and manual entry.
 function concertIndex(items = []) {
   const norm = (s) => s.normalize('NFKC').replace(/[’]/g, "'").toLowerCase()
@@ -13,6 +32,12 @@ function concertIndex(items = []) {
     return map
   }
   const artists = index(artistNames)
+  // LiSA and LISA share a search key but are different performers.
+  const exactNames = new Set(artistNames.map(([name]) => name))
+  const artistOf = (value) => {
+    const exact = value.trim().normalize('NFKC')
+    return exactNames.has(exact) ? exact : artists.get(key(value)) || value.trim()
+  }
   const cities = index(cityNames)
   const locations = new Map(),
     venues = new Map(),
@@ -48,13 +73,13 @@ function concertIndex(items = []) {
     }
     if (item.venue && !/待定|核对|未知|^TBA$/i.test(item.venue)) venue(item.city, item.venue)
   }
-  return { norm, key, artists, cities, venues, locations, rows, venueAt }
+  return { norm, key, artists, artistOf, cities, venues, locations, rows, venueAt }
 }
 
 // Offline, deterministic recognition. The caller supplies the current year and
 // the device's own records. A missing or ambiguous field never erases the rest.
 function concertReader(year, items = []) {
-  const { norm, key, artists, cities, venues, locations, venueAt } = concertIndex(items)
+  const { norm, key, artists, artistOf, cities, venues, locations, venueAt } = concertIndex(items)
   const quotedVenues = [...venues.keys()].filter((name) => /[“"《「『]/.test(name))
   const clean = (s) =>
     s
@@ -95,6 +120,7 @@ function concertReader(year, items = []) {
         pos = compact.indexOf(alias, pos + 1)
       }
     }
+    if (best && map === artists) best.name = artistOf(text.slice(best.start, best.end))
     return best
   }
 
@@ -147,7 +173,7 @@ function concertReader(year, items = []) {
     for (const [i, m] of parts.entries()) {
       const value = clean(text.slice(m.index + m[0].length, parts[i + 1]?.index))
       if (!value) continue
-      if (/^(艺人|歌手)/.test(m[0])) s.artist = artists.get(key(value)) || value
+      if (/^(艺人|歌手)/.test(m[0])) s.artist = artistOf(value)
       else if (m[0].startsWith('演出名')) {
         if (!value.includes('\uE000')) titles.push(value)
         rest += ' \uE000 '
@@ -210,12 +236,11 @@ function concertReader(year, items = []) {
         text = text.replace('\uE001', ' ')
       }
       text = clean(
-        text.replace(/\(([^)]+)\)/, (_, names) => {
-          s.picks = names
-            .split(/[、,，/]/)
-            .map(clean)
+        text.replace(/\(((?:[^()]|\([^()]*\))+)\)/, (_, names) => {
+          s.picks = lineupTokens(names, true)
+            .map(({ query }) => clean(query))
             .filter(Boolean)
-            .map((a) => artists.get(key(a)) || a)
+            .map(artistOf)
           return ' '
         }),
       )
@@ -283,7 +308,7 @@ function concertReader(year, items = []) {
     if (marker >= 0) {
       const left = clean(text.slice(0, marker))
       let right = clean(text.slice(marker + 1))
-      if (!s.artist) s.artist = artists.get(key(left)) || left
+      if (!s.artist) s.artist = artistOf(left)
       // A quoted boundary takes precedence over a partial dictionary hit.
       if (artistPrefix && left) {
         s.artist = artistPrefix + left

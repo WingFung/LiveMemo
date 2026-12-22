@@ -10,6 +10,22 @@ const { concertSuggestions, artistToken } = vm.runInNewContext(
   source + '\n;({concertSuggestions,artistToken})',
 )
 const { search } = concertSuggestions([])
+test('Korean aliases share entries while distinct artist spellings rank first', () => {
+  const local = concertSuggestions([{ artist: 'LiSA' }])
+  for (const name of ['LiSA', 'LISA']) {
+    assert.equal(local.search('artist', name)[0].name, name)
+  }
+  assert.equal(search('artist', '리사')[0].name, 'LISA')
+  assert.equal(search('artist', '잭슨')[0].name, '王嘉尔')
+  assert.equal(search('artist', '자우림').length, 1)
+  assert.equal(search('artist', 'Zaurim')[0].name, 'Jaurim')
+  assert.equal(search('artist', '터치드')[0].name, 'Touched')
+  const names = 'IU、CAR, THE GARDEN、BTS'
+  const { start, end, query } = artistToken(names, names.indexOf('GARDEN'))
+  assert.equal(query, 'CAR, THE GARDEN')
+  assert.equal(names.slice(0, start) + '2PM' + names.slice(end), 'IU、2PM、BTS')
+})
+
 test('Chinese artist aliases lead to one suggestion per act', () => {
   for (const alias of ['草東沒有派對', 'No Party For Cao Dong', '草东没有派对乐队']) {
     const hits = search('artist', alias)
