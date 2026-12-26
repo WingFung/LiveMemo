@@ -7,14 +7,14 @@ let reg,
   offlineError = ''
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone
 const offlineText = () =>
-  !eligible ? '需 HTTPS' : readyOffline ? '已就绪' : offlineError ? '待修复' : '准备中'
+  !eligible ? LiveMemoI18n.t('offline.needsHttps') : readyOffline ? LiveMemoI18n.t('offline.ready') : offlineError ? LiveMemoI18n.t('offline.repair') : LiveMemoI18n.t('offline.preparing')
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installPrompt = e
 })
 window.addEventListener('appinstalled', () => {
   installPrompt = null
-  toast('已安装 LiveMemo')
+  toast(LiveMemoI18n.t('storage.installed'))
 })
 function updateIndicator() {
   const old = $('#network')
@@ -24,7 +24,7 @@ function updateIndicator() {
       'afterend',
       btn(
         'storage',
-        ic('CloudOff', 16) + (readyOffline ? ' 正在离线使用' : ' 当前无网络'),
+        ic('CloudOff', 16) + ' ' + LiveMemoI18n.t(readyOffline ? 'offline.active' : 'offline.none'),
         'pill filters',
         'id="network"',
       ),
@@ -49,26 +49,26 @@ async function initOffline() {
     await navigator.serviceWorker.ready
     await refreshStorage()
   } catch (e) {
-    offlineError = '资源准备失败，请联网重试'
+    offlineError = 'storage.prepareFailed'
     refreshStorage()
   }
 }
 function observe(worker) {
   if (!worker) return
   worker.onstatechange = () => {
-    if (worker.state === 'redundant') offlineError = '下载未完成，请联网重试'
-    if (worker.state === 'installed' && reg.active) toast('新版已就绪，请到「我的」更新')
+    if (worker.state === 'redundant') offlineError = 'storage.downloadFailed'
+    if (worker.state === 'installed' && reg.active) toast(LiveMemoI18n.t('storage.newReady'))
     refreshStorage()
   }
 }
 function storage() {
   return (
-    topbar('离线与存储') +
-    `<section class="stats backup"><small>ON DEVICE　 /　 LIVEMEMO</small><h1 id="offlineState">${offlineText()}</h1><p id="offlineInfo">正在检查本机资源</p></section>
+    topbar(LiveMemoI18n.t('storage.title')) +
+    `<section class="stats backup"><small>ON DEVICE　 /　 LIVEMEMO</small><h1 id="offlineState">${offlineText()}</h1><p id="offlineInfo">${LiveMemoI18n.t('storage.checkingLocal')}</p></section>
  <div id="storageSummary" class="notice"></div>
- ${eligible ? row('repair', 'RefreshCw', '检查并补齐离线资源') + row('persist', 'ShieldCheck', '申请持久存储') : ''}
- ${row('install', 'Smartphone', '安装与更新')}${row('backup', 'FileArchive', '备份与恢复')}
- <p class="notice">离线资源可重新下载。演出记录、个人图片与历史版本存放在当前浏览器中，清除网站数据前请先导出备份。</p>`
+ ${eligible ? row('repair', 'RefreshCw', LiveMemoI18n.t('storage.repair')) + row('persist', 'ShieldCheck', LiveMemoI18n.t('storage.persist')) : ''}
+ ${row('install', 'Smartphone', LiveMemoI18n.t('storage.installUpdate'))}${row('backup', 'FileArchive', LiveMemoI18n.t('storage.backup'))}
+ <p class="notice">${LiveMemoI18n.t('storage.notice')}</p>`
   )
 }
 async function refreshStorage() {
@@ -87,7 +87,7 @@ async function refreshStorage() {
     persisted = await navigator.storage?.persisted?.()
   } catch (e) {
     readyOffline = false
-    offlineError = '暂时无法读取离线存储'
+    offlineError = 'storage.readFailed'
   }
   if (view.page === 'me' && app.querySelector('[data-a=storage] small'))
     app.querySelector('[data-a=storage] small').textContent = offlineText()
@@ -95,35 +95,35 @@ async function refreshStorage() {
   if (!el || !el.isConnected) return
   el.textContent = offlineText()
   $('#offlineInfo').textContent = !eligible
-    ? '此地址仅支持在线启动。请用 HTTPS 或本机 localhost 安装。'
+    ? LiveMemoI18n.t('storage.onlineOnly')
     : readyOffline
-      ? '应用、海报与分享图均可离线使用'
-      : offlineError || '正在下载应用资源，完成后可断网使用'
+      ? LiveMemoI18n.t('storage.offlineAvailable')
+      : LiveMemoI18n.t(offlineError || 'storage.downloading')
   const custom = [...storedMedia.values()].reduce((a, b) => a + b.size, 0)
   $('#storageSummary').innerHTML =
-    `<div class="between">本机演出<b>${db.items.length} 场</b></div><div class="between">本地媒体文件<b>${fmtSize(custom)}</b></div>${eligible ? `<div class="between">资源缓存<b>${keys.length} / ${CACHE_LIST.length}</b></div><div class="between">本机图片<b>${storedMedia.size} 张</b></div><div class="between">持久存储<b>${persisted ? '已启用' : '未启用'}</b></div>` : ''}${usage ? '<div class="between">总计约<b>' + fmtSize(usage) + '</b></div>' : ''}`
+    `<div class="between">${LiveMemoI18n.t('storage.localShows')}<b>${db.items.length}</b></div><div class="between">${LiveMemoI18n.t('storage.mediaFiles')}<b>${fmtSize(custom)}</b></div>${eligible ? `<div class="between">${LiveMemoI18n.t('storage.cache')}<b>${keys.length} / ${CACHE_LIST.length}</b></div><div class="between">${LiveMemoI18n.t('storage.pictures')}<b>${storedMedia.size}</b></div><div class="between">${LiveMemoI18n.t('storage.persistence')}<b>${persisted ? LiveMemoI18n.t('storage.enabled') : LiveMemoI18n.t('storage.disabled')}</b></div>` : ''}${usage ? '<div class="between">' + LiveMemoI18n.t('storage.total') + '<b>' + fmtSize(usage) + '</b></div>' : ''}`
 }
 setInterval(() => {
   if ($('#offlineState') && !readyOffline) refreshStorage()
 }, 1300)
 function installSheet() {
   const hint = !eligible
-    ? '手机局域网 HTTP 预览不支持离线启动。安装需要受信任的 HTTPS 地址。'
+    ? LiveMemoI18n.t('storage.lanHint')
     : installed()
-      ? '已在独立窗口中运行。'
-      : 'iPhone 请使用 Safari 的分享菜单，选择「添加到主屏幕」。安卓请使用 Chrome 菜单中的「安装应用」或「添加到主屏幕」。'
+      ? LiveMemoI18n.t('storage.standalone')
+      : LiveMemoI18n.t('storage.installHint')
   sheet(
-    '安装与更新',
+    LiveMemoI18n.t('storage.installUpdate'),
     '<p class="notice">' +
       hint +
       '</p>' +
-      (installPrompt ? btn('prompt', '安装 LiveMemo', 'primary') : '') +
+      (installPrompt ? btn('prompt', LiveMemoI18n.t('storage.install'), 'primary') : '') +
       (eligible
         ? reg?.waiting
-          ? btn('upgrade', '更新并重新打开', 'dark')
-          : btn('update', '检查更新', 'plain')
+          ? btn('upgrade', LiveMemoI18n.t('storage.upgrade'), 'dark')
+          : btn('update', LiveMemoI18n.t('storage.checkUpdate'), 'plain')
         : '') +
-      btn('storage', '离线与存储', 'plain'),
+      btn('storage', LiveMemoI18n.t('storage.title'), 'plain'),
   )
 }
 async function offlineAction(a) {
@@ -150,16 +150,16 @@ async function offlineAction(a) {
         if (!reg) await initOffline()
         if (reg) await reg.update()
         if (reg.waiting) installSheet()
-        else toast(reg.installing ? '正在准备更新' : '已是最新版本')
+        else toast(reg.installing ? LiveMemoI18n.t('storage.preparingUpdate') : LiveMemoI18n.t('storage.latest'))
       } catch {
-        toast('暂时无法检查更新，请联网后重试')
+        toast(LiveMemoI18n.t('storage.updateFailed'))
       }
       break
     case 'persist':
       try {
-        toast((await navigator.storage.persist()) ? '已启用持久存储' : '浏览器暂未批准，请定期备份')
+        toast((await navigator.storage.persist()) ? LiveMemoI18n.t('storage.persistEnabled') : LiveMemoI18n.t('storage.persistDenied'))
       } catch {
-        toast('当前浏览器不支持此操作')
+        toast(LiveMemoI18n.t('storage.unsupported'))
       }
       refreshStorage()
       break
@@ -170,12 +170,12 @@ async function offlineAction(a) {
       }
       const chan = new MessageChannel()
       chan.port1.onmessage = (e) => {
-        offlineError = e.data ? '' : '请联网后再试'
+        offlineError = e.data ? '' : 'storage.retryOnline'
         refreshStorage()
-        toast(e.data ? '资源检查完成' : '资源下载未完成')
+        toast(e.data ? LiveMemoI18n.t('storage.checkComplete') : LiveMemoI18n.t('storage.resourcesIncomplete'))
       }
       reg.active.postMessage('repair', [chan.port2])
-      toast('正在检查离线资源')
+      toast(LiveMemoI18n.t('storage.checking'))
       break
     default:
       return false

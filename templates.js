@@ -107,7 +107,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
   const cities = unique(shows.map((s) => s.city))
   const artists = counts(shows)
   const regions = []
-  const signature = db.name
+  const signature = profileName()
   const date = (s) => (opts.noDate ? '' : when(s))
   const place = (s) =>
     [opts.noCity ? '' : s.city, opts.showVenue ? s.venue : ''].filter(Boolean).join(' · ')
@@ -120,9 +120,8 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
   const stats =
     shows.length === 1
       ? ''
-      : shows.length +
-        ' 场演出' +
-        (opts.noCity || cities.length === 1 ? '' : '   /   ' + cities.length + ' 座城市')
+      : meCount('me.showsCount', shows.length) +
+        (opts.noCity || cities.length === 1 ? '' : '   /   ' + LiveMemoI18n.t('home.cityMany', { count: cities.length }))
   const W = 1080
   const canvas = document.createElement('canvas'),
     c = canvas.getContext('2d')
@@ -264,7 +263,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const venue = (opts.singleVenue ?? !opts.noCity) && !/待核对|待定/.test(show.venue) ? show.venue : ''
     const weekday = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(show.start).getUTCDay()]
     const day = md(show.start)
-    const slot = show.slot ? '（' + show.slot + '）' : ''
+    const slot = show.slot ? '（' + slotLabel(show.slot) + '）' : ''
     const metadata = !opts.noDate || city || venue
     const paper = '#f8f5ed'
     let base = '#20252b',
@@ -560,7 +559,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text(place(s), 700, h * 0.192, small, 388, ink, 'right')
       text(main, 40, h * (detail ? 0.554 : 0.65), Math.min(98, h * 0.286), 660, ink, 'left', 'bold')
       text(detail, 43, h * 0.843, Math.min(54, h * 0.173), 660, ink, 'left', '500')
-      const slot = opts.noDate ? '' : s.slot
+      const slot = opts.noDate ? '' : slotLabel(s.slot)
       label(opts.noDate ? 'NO.' : year, 852, h * 0.2, Math.min(h * 0.127, 38), 151, ink, 'center')
       text(
         opts.noDate ? pad(i + 1) : md(s.start),
@@ -864,7 +863,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
         650,
         footerInk,
       )
-      text(shows.length + ' 场演出', 1004, y + (opts.noCity ? 65 : 40), 22, 250, footerInk, 'right')
+      text(meCount('me.showsCount', shows.length), 1004, y + (opts.noCity ? 65 : 40), 22, 250, footerInk, 'right')
       if (!opts.noCity) text(cities.join('　✦　'), 76, y + 84, 24, 928, footerInk)
     } else if (style.content === 'favorite' && artists.length) {
       const n = artists[0][1]
@@ -872,11 +871,11 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       const favorite = leaders[0]
       const tied = leaders.length > 1
       star(89, y + 55, 20, footerMark)
-      label('年度最爱', 125, y + 45, 23, 130, footerInk)
+      label(LiveMemoI18n.t('wall.favorite'), 125, y + 45, 23, 130, footerInk)
       label('ON REPEAT', 125, y + 78, 16, 130, footerInk)
       line(268, y + 22, 268, y + 89, footerInk + '50')
       if (tied) {
-        const more = leaders.length > 3 ? ' 等 ' + leaders.length + ' 组' : ''
+        const more = leaders.length > 3 ? ' ' + LiveMemoI18n.t('wall.more', { count: leaders.length }) : ''
         text(leaders.slice(0, 3).join('  /  ') + more, 300, y + 67, 31, 553, footerInk, 'left', 'bold')
       } else {
         const tours = new Map()
@@ -901,20 +900,20 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
           '500',
         )
       }
-      text((tied ? '各 ' : '') + n + ' 场', 998, y + 67, 33, 120, footerInk, 'right', 'bold')
+      text(tied ? LiveMemoI18n.t('wall.each', { count: n }) : meCount('recap.showCount', n), 998, y + 67, 33, 120, footerInk, 'right', 'bold')
     } else {
       const metrics = [
-        [artists.length, '组艺人', 'ARTISTS'],
-        [shows.length, '场演出', 'SHOWS'],
-        ...(!opts.noCity ? [[cities.length, '座城市', 'CITIES']] : []),
+        [artists.length, LiveMemoI18n.t('recap.artists'), 'ARTISTS'],
+        [shows.length, LiveMemoI18n.t('recap.shows'), 'SHOWS'],
+        ...(!opts.noCity ? [[cities.length, LiveMemoI18n.t('recap.cities'), 'CITIES']] : []),
       ]
       const cell = 984 / metrics.length
       metrics.forEach(([value, unit, en], i) => {
         const center = 48 + (i + 0.5) * cell
         if (i) line(center - cell / 2, y + 26, center - cell / 2, y + 85, footerInk + '55', 2)
         text(String(value), center - 6, y + 78, 64, 120, footerInk, 'right', 'bold')
-        label(en, center + 12, y + 45, 16, 106, footerInk)
-        text(unit, center + 12, y + 77, 22, 110, footerInk)
+        if (LiveMemoI18n.getLocale() !== 'en') label(en, center + 12, y + 45, 16, 106, footerInk)
+        text(unit, center + 12, y + (LiveMemoI18n.getLocale() === 'en' ? 64 : 77), 22, 110, footerInk)
       })
     }
   }

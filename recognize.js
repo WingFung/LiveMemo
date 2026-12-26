@@ -220,7 +220,9 @@ function concertReader(year, items = []) {
       /[(（](?:周|星期|礼拜)?[一二三四五六日天月火水木金土][)）]/g,
       ' ',
     )
+    // Require parentheses so English words inside artist and show names stay intact.
     text = text
+      .replace(/\((matinee|evening)\)\s*$/i, (_, slot) => slot.toLowerCase() === 'evening' ? ' 夜场' : ' 日场')
       .replace(slotPattern, (_, slot) => {
         const value = /夜|晚/.test(slot) ? '夜场' : '日场'
         if (s.slot && s.slot !== value) issues.push('请核对场次')

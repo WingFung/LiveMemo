@@ -1,5 +1,5 @@
 'use strict'
-const stamp = (n) => (n ? new Date(n).toLocaleString('zh-CN', { hour12: false }) : '尚未生成')
+const stamp = (n) => (n ? new Date(n).toLocaleString(LiveMemoI18n.getLocale(), { hour12: false }) : LiveMemoI18n.t('backup.notGenerated'))
 const fmtSize = (n) => (n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB')
 const download = (blob, name) => {
   const a = document.createElement('a')
@@ -31,21 +31,24 @@ function backupHint() {
   return btn(
     'backup',
     ic('FileArchive', 25) +
-      `<span class="grow"><b>${due ? '建议备份收藏' : '备份与恢复'}</b><small>${ledger.lastExport ? '上次导出后有 ' + ledger.changes + ' 项变更' : '尚未生成独立备份，当前仅存于本机'}</small></span>` +
+      `<span class="grow"><b>${due ? LiveMemoI18n.t('backup.recommend') : LiveMemoI18n.t('backup.title')}</b><small>${ledger.lastExport ? LiveMemoI18n.t('backup.changes', {count: ledger.changes}) : LiveMemoI18n.t('backup.localOnly')}</small></span>` +
       ic('ChevronRight', 17),
     'hint',
   )
 }
+
+function backupCount(key, count) { return LiveMemoI18n.t(count === 1 ? key + 'One' : key, { count }) }
 function backup() {
+  const years = unique(db.items.map(yearOf)).length, images = referenced(db).size
   return (
-    topbar('备份与恢复') +
-    `<section class="stats backup"><small>LIVEMEMO　 /　 ARCHIVE</small><h1>${db.items.length} 场演出</h1><p>${unique(db.items.map(yearOf)).length} 个年份　·　${referenced(db).size} 个图片文件</p>${btn('pack', ic('FileArchive') + ' 生成完整备份', 'primary')}</section>
- <div class="notice">最近生成　${stamp(ledger.lastExport)}<br>最近校验文件　${stamp(ledger.lastChecked)}<br>${ledger.changes} 项更改尚未导出。请将 ZIP 另存到「文件」或云盘，文件包含私人照片与票根，未加密。</div>
- ${row('read', 'ArchiveRestore', '从 ZIP 校验与恢复')}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>另存一份</h2>
- ${row('book', 'BookOpen', '离线收藏册', 'HTML')}${row('csv', 'FileText', '导出演出清单', 'CSV')}${row('json', 'FileDown', '导出结构化数据', 'JSON')}${row('images', 'Images', '海报、照片与回顾', 'ZIP')}
- ${row('interval', 'CalendarDays', '有变更时提醒', '每 ' + db.reminder + ' 天')}
- <p class="notice">完整备份包含全部年份、回收站、已保存的回顾、图片和偏好。历史恢复点只保留在本机。JSON 和 CSV 仅供查阅。</p>`
+    topbar(LiveMemoI18n.t('backup.title')) +
+    `<section class="stats backup"><small>LIVEMEMO　/　ARCHIVE</small><h1>${backupCount('backup.shows', db.items.length)}</h1><p>${backupCount('backup.years', years)} · ${backupCount('backup.files', images)}</p>${btn('pack', ic('FileArchive') + ' ' + LiveMemoI18n.t('backup.create'), 'primary')}</section>
+<div class="notice">${LiveMemoI18n.t('backup.lastExport')}　${stamp(ledger.lastExport)}<br>${LiveMemoI18n.t('backup.lastChecked')}　${stamp(ledger.lastChecked)}<br>${backupCount('backup.changes', ledger.changes)} ${LiveMemoI18n.t('backup.warning')}</div>
+${row('read', 'ArchiveRestore', LiveMemoI18n.t('backup.read'))}${row('timeline', 'History', LiveMemoI18n.t('backup.history'), backupCount('backup.items', ledger.history.length))}${row('trash', 'Trash2', LiveMemoI18n.t('backup.trash'), backupCount('backup.shows', db.trash.length))}
+<h2>${LiveMemoI18n.t('backup.otherExports')}</h2>
+${row('book', 'BookOpen', LiveMemoI18n.t('backup.book'), 'HTML')}${row('csv', 'FileText', LiveMemoI18n.t('backup.csv'), 'CSV')}${row('json', 'FileDown', LiveMemoI18n.t('backup.json'), 'JSON')}${row('images', 'Images', LiveMemoI18n.t('backup.images'), 'ZIP')}
+${row('interval', 'CalendarDays', LiveMemoI18n.t('backup.reminder'), backupCount('backup.everyDays', db.reminder))}
+<p class="notice">${LiveMemoI18n.t('backup.notice')}</p>`
   )
 }
 // Keep stored history in its original form, even when a locale is loaded.
@@ -59,6 +62,11 @@ function historyReason(reason) {
     修改分享排版: 'shareLayout', 修改分享设置: 'shareSettings', 编辑海报墙: 'posterWall',
     保存年度回顾: 'recap',
   }
+  const alias = /^修改(海报墙|票根|年表)短名称$/.exec(reason)
+  if (alias) {
+    const layout = { 海报墙: 'wall', 票根: 'tickets', 年表: 'journal' }[alias[1]]
+    return LiveMemoI18n.t('alias.history', { name: LiveMemoI18n.t('share.layout.' + layout + '.name') })
+  }
   const batch = reason.match(/^批量导入 (\d+) 场$/)
   const named = reason.match(/^(添加|修改|删除|现场回忆) · (.*)$/)
   const action = named ? named[1] : reason
@@ -69,64 +77,62 @@ function historyReason(reason) {
 }
 function timeline() {
   return (
-    topbar('历史版本') +
-    '<p class="notice">保留最近 30 次修改之前的收藏，可恢复整份记录。恢复前也会自动创建恢复点。</p>' +
+    topbar(LiveMemoI18n.t('history.title')) +
+    '<p class="notice">' + LiveMemoI18n.t('history.notice') + '</p>' +
     (ledger.history
       .map((h, i) =>
         btn(
           'point:' + i,
           ic('History') +
-            `<div class="grow">${esc(historyReason(h.reason))} 前<br><small>${stamp(h.at)} · ${h.data.items.length} 场</small></div>` +
+            `<div class="grow">${LiveMemoI18n.t('history.before', {reason: esc(historyReason(h.reason))})}<br><small>${stamp(h.at)} · ${backupCount('backup.shows', h.data.items.length)}</small></div>` +
             ic('ChevronRight', 16),
           'row',
         ),
       )
-      .join('') || '<p class="empty">还没有修改记录</p>')
+      .join('') || '<p class="empty">' + LiveMemoI18n.t('history.empty') + '</p>')
   )
 }
 function trash() {
   return (
-    topbar('回收站') +
-    '<p class="notice">移除后保留 30 天。历史版本和已导出的备份中仍可能留有副本。</p>' +
+    topbar(LiveMemoI18n.t('trash.title')) +
+    '<p class="notice">' + LiveMemoI18n.t('trash.notice') + '</p>' +
     (db.trash
       .map((s) =>
         mini(
           s,
           'trashed:' + s.id,
           when(s) +
-            ' · 还有 ' +
-            Math.max(0, Math.ceil(30 - (Date.now() - s.deleted) / 86400000)) +
-            ' 天',
+            ' · ' + backupCount('trash.daysLeft', Math.max(0, Math.ceil(30 - (Date.now() - s.deleted) / 86400000))),
         ),
       )
-      .join('') || '<p class="empty">没有已删除的演出</p>')
+      .join('') || '<p class="empty">' + LiveMemoI18n.t('trash.empty') + '</p>')
   )
 }
 function csv() {
   const rows = [
     [
-      '日期',
-      '场次',
-      '艺人或音乐节',
-      '演出',
-      '城市',
-      '场馆',
-      '状态',
-      '音乐节艺人',
-      '座位',
-      '评分',
-      '歌单链接',
-      '旧版歌单文字',
-      '感想',
+      LiveMemoI18n.t('backup.date'),
+      LiveMemoI18n.t('edit.slot'),
+      LiveMemoI18n.t('backup.performer'),
+      LiveMemoI18n.t('backup.show'),
+      LiveMemoI18n.t('edit.city'),
+      LiveMemoI18n.t('edit.venue'),
+      LiveMemoI18n.t('edit.status'),
+      LiveMemoI18n.t('backup.lineup'),
+      LiveMemoI18n.t('memory.seat'),
+      LiveMemoI18n.t('memory.rating'),
+      LiveMemoI18n.t('backup.url'),
+      LiveMemoI18n.t('memory.oldSongs'),
+      LiveMemoI18n.t('memory.note'),
     ],
     ...db.items.map((s) => [
       s.start,
-      s.slot,
+      slotLabel(s.slot),
       s.artist,
       s.title,
       s.city,
       s.venue,
-      statusOf(s),
+      filterLabel('status', statusOf(s)),
       s.picks?.join('、'),
       s.seat,
       s.rating,
@@ -155,7 +161,7 @@ function csv() {
 }
 async function blobFor(k) {
   if (storedMedia.has(k)) return storedMedia.get(k)
-  throw Error('本机缺少图片，请检查完整备份')
+  throw Error(LiveMemoI18n.t('backup.localMissingMedia'))
 }
 const encode = (b) =>
   new Promise((ok, no) => {
@@ -168,7 +174,7 @@ function bookPlaylist(s) {
   const { url, text } = playlistData(s)
   return (
     (url
-      ? `<a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">现场歌单 · ${esc(musicPlatform(url))}</a>`
+      ? `<a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${LiveMemoI18n.t('memory.playlist')} · ${esc(musicPlatform(url))}</a>`
       : '') + (text ? '<div>' + esc(text) + '</div>' : '')
   )
 }
@@ -184,22 +190,22 @@ async function book(state) {
     .map((y) => {
       const a = state.items.filter((s) => yearOf(s) === y),
         pairs = counts(a)
-      return `<h2>${y}　/　${a.length} 场演出 · ${counts(a, false).length} 座城市</h2><p>${esc(
+      return `<h2>${y}　/　${backupCount('backup.shows', a.length)} · ${LiveMemoI18n.t(counts(a, false).length === 1 ? 'home.cityOne' : 'home.cityMany', { count: counts(a, false).length })}</h2><p>${esc(
         pairs
           .slice(0, 3)
           .map(([n, c]) => n + ' × ' + c)
           .join('　'),
       )}</p>
- ${state.recaps[y] ? '<details><summary>年度分享图</summary><img src="' + blobs[state.recaps[y]] + '"></details>' : ''}
+ ${state.recaps[y] ? '<details><summary>' + LiveMemoI18n.t('album.image') + '</summary><img src="' + blobs[state.recaps[y]] + '"></details>' : ''}
  <main>${cards(a)
    .map(
      (s) =>
-       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${esc(when(s))} · ${esc(s.city)}</p><details><summary>演出详情</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${esc(when(x))}　${statusOf(x)}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div>${bookPlaylist(x)}${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
+       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${esc(when(s))} · ${esc(s.city)}</p><details><summary>${LiveMemoI18n.t('detail.title')}</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${esc(when(x))}　${esc(filterLabel('status', statusOf(x)))}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div>${bookPlaylist(x)}${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
    )
    .join('')}</main>`
     })
     .join('')
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LiveMemo · ${esc(state.name)}</title><style>body{margin:5%;font:15px/1.6 system-ui;background:#12141a;color:#fff8ed;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,220px),1fr));gap:24px 14px}img{width:100%;border-radius:8px}section>img{aspect-ratio:.88;object-fit:cover}summary,p,a{color:#ffb199;cursor:pointer}h3{margin:6px 0}div{white-space:pre-wrap}</style><h1>LiveMemo　/　${esc(state.name)}</h1>${content}</html>`
+  return `<!doctype html><html lang="${LiveMemoI18n.getLocale()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LiveMemo · ${esc(profileName(state))}</title><style>body{margin:5%;font:15px/1.6 system-ui;background:#12141a;color:#fff8ed;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,220px),1fr));gap:24px 14px}img{width:100%;border-radius:8px}section>img{aspect-ratio:.88;object-fit:cover}summary,p,a{color:#ffb199;cursor:pointer}h3{margin:6px 0}div{white-space:pre-wrap}</style><h1>LiveMemo　/　${esc(profileName(state))}</h1>${content}</html>`
 }
 async function pack(state, onlyImages) {
   const zip = new JSZip(),
@@ -214,14 +220,14 @@ async function pack(state, onlyImages) {
       ext = b.type.split('/')[1]
     total += b.size
     if (!onlyImages && total > 295 * 1024 ** 2)
-      throw Error('媒体超过单个备份上限，请先单独导出照片，再精简收藏。')
+      throw Error(LiveMemoI18n.t('backup.exportSizeLimit'))
     const path = 'media/' + k + '.' + ext
     zip.file(path, await b.arrayBuffer())
     manifest.files.push({ id: k, path, type: b.type, bytes: b.size })
   }
   if (!onlyImages) {
     zip.file('manifest.json', JSON.stringify(manifest, null, 2))
-    zip.file('README.txt', 'LiveMemo 1.0 / 请保留完整 ZIP，在「我的 → 备份与恢复」中选择此文件。')
+    zip.file('README.txt', 'LiveMemo 1.0 / ' + LiveMemoI18n.t('backup.readme'))
   }
   return zip.generateAsync({ type: 'blob', compression: 'STORE', mimeType: 'application/zip' })
 }
@@ -229,7 +235,7 @@ const validKey = (k) =>
   typeof k === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,119}$/.test(k) && !(k in Object.prototype)
 function verifyState(state) {
   const check = (v) => {
-    if (!v) throw Error('备份数据有缺失或格式异常')
+    if (!v) throw backupValidationError('backup.invalidData')
   }
   const str = (v) => typeof v === 'string'
   check(
@@ -302,21 +308,26 @@ function verifyState(state) {
   check(state.trash.every((s) => Number.isFinite(s.deleted)))
   check([...referenced(state)].every(validKey))
 }
+function backupValidationError(key) {
+  const err = Error(LiveMemoI18n.t(key))
+  err.backupValidation = true
+  return err
+}
 async function unpack(file) {
-  if (file.size > 300 * 1024 ** 2) throw Error('备份超过当前单次恢复上限 300 MB')
+  if (file.size > 300 * 1024 ** 2) throw backupValidationError('backup.sizeLimit')
   const zip = await JSZip.loadAsync(file)
   const entries = Object.values(zip.files)
   if (
     entries.length > 10000 ||
     entries.reduce((n, f) => n + (f._data?.uncompressedSize || 0), 0) > 350 * 1024 ** 2
   )
-    throw Error('备份过大，无法在此设备恢复')
+    throw backupValidationError('backup.tooLarge')
   // Validate archive checksums before decoding metadata and images.
   await JSZip.loadAsync(file, { checkCRC32: true })
   const read = async (p) => JSON.parse(await zip.file(p).async('text'))
   const m = await read('manifest.json')
   if (m.format !== 'LiveMemo' || m.version !== 1 || !Number.isFinite(m.created))
-    throw Error('暂不支持此备份版本')
+    throw backupValidationError('backup.unsupported')
   const state = await read('data/collection.json')
   verifyState(state)
   const files = new Map()
@@ -327,14 +338,14 @@ async function unpack(file) {
       f.path !== 'media/' + f.id + '.' + f.type.slice(6) ||
       files.has(f.id)
     )
-      throw Error('图片目录异常')
+      throw backupValidationError('backup.mediaIndex')
     const blob = new Blob([await zip.file(f.path).async('arraybuffer')], { type: f.type })
-    if (blob.size !== f.bytes) throw Error('图片大小不匹配')
+    if (blob.size !== f.bytes) throw backupValidationError('backup.mediaSize')
     const img = await createImageBitmap(blob)
     img.close()
     files.set(f.id, blob)
   }
-  if ([...referenced(state)].some((k) => !files.has(k))) throw Error('缺少图片，已停止恢复')
+  if ([...referenced(state)].some((k) => !files.has(k))) throw backupValidationError('backup.missingMedia')
   return {
     state,
     files,
@@ -348,29 +359,27 @@ async function unpack(file) {
 async function task(title, fn) {
   if (working) return
   working = true
-  sheet(title, '<progress></progress><p class="notice">请保持此页面打开。</p>')
+  sheet(title, '<progress></progress><p class="notice">' + LiveMemoI18n.t('backup.keepOpen') + '</p>')
   try {
     await fn()
   } catch (err) {
     console.error(err)
     sheet(
-      '未能完成操作',
-      '<p>' + esc(err.message || '请检查文件后重试') + '</p>' + btn('close', '知道了', 'dark'),
+      LiveMemoI18n.t('backup.failed'),
+      '<p>' + esc(err.message || LiveMemoI18n.t('backup.retry')) + '</p>' + btn('close', LiveMemoI18n.t('backup.gotIt'), 'dark'),
     )
   } finally {
     working = false
   }
 }
 async function loadBackup(file) {
-  await task('正在校验备份', async () => {
+  await task(LiveMemoI18n.t('backup.verifying'), async () => {
     try {
       discardIncoming()
       incoming = await unpack(file)
     } catch (e) {
-      throw Error(
-        '无法读取这份备份，当前收藏未改变。' +
-          (/[\u4e00-\u9fff]/.test(e.message) ? e.message : '请使用完整的 LiveMemo ZIP 文件。'),
-      )
+      throw Error(LiveMemoI18n.t('backup.readFailed') + ' ' + (e && e.backupValidation ? e.message : LiveMemoI18n.t('backup.invalidZip')))
+
     }
     if (await save('', 0, { lastChecked: Date.now() })) go('restorePage')
   })
@@ -397,18 +406,18 @@ function restorePage() {
     diff = pairs.filter((p) => p.current && !p.same),
     added = pairs.filter((p) => !p.current).length
   return (
-    topbar('恢复备份') +
-    `<div class="panel"><b class="red">${ic('CircleCheck', 18)}　完整性校验通过</b><h2>${esc(state.name)} · ${state.items.length} 场</h2><small>${stamp(manifest.created)}　·　${files.size} 个图片文件</small></div>
- <div class="switch seg">${['merge', 'select', 'full'].map((m, i) => btn('mode:' + m, ['合并', '选择场次', '完整替换'][i], m === mode ? 'on' : '')).join('')}</div>
+    topbar(LiveMemoI18n.t('restore.title')) +
+    `<div class="panel"><b class="red">${ic('CircleCheck', 18)}　${LiveMemoI18n.t('restore.verified')}</b><h2>${esc(profileName(state))} · ${LiveMemoI18n.t(state.items.length === 1 ? 'restore.showOne' : 'restore.shows', { count: state.items.length })}</h2><small>${stamp(manifest.created)}　·　${LiveMemoI18n.t(files.size === 1 ? 'restore.imageOne' : 'restore.images', { count: files.size })}</small></div>
+ <div class="switch seg">${['merge', 'select', 'full'].map((m, i) => btn('mode:' + m, ['restore.merge', 'restore.select', 'restore.full'].map(k => LiveMemoI18n.t(k))[i], m === mode ? 'on' : '')).join('')}</div>
  ${
    mode === 'full'
-     ? '<p class="notice">将替换当前收藏、回收站与偏好设置。操作前会自动保留本机恢复点。</p>'
-     : `<p class="notice">新增 ${added} 场，重复 ${pairs.length - diff.length - added} 场，冲突 ${diff.length} 场。保留本机偏好和已存回顾。</p>
- ${mode === 'select' ? btn('selectAll', selected.size ? '全部取消' : '全选', 'pill') + state.items.map((s) => btn('select:' + s.id, ic(selected.has(s.id) ? 'Check' : 'Plus', 17) + esc(s.start + ' · ' + s.artist + ' ' + s.slot), 'row')).join('') : ''}
- ${diff.length ? '<h2>选择冲突版本</h2>' : ''}
- ${diff.map(({ s, current }) => `<section class="panel"><b>${esc(s.start + ' ' + s.artist)}</b><div class="pair">${[current, s].map((x, i) => btn('resolve:' + i + ':' + s.id, `<b>${i ? '使用备份' : '保留本机'}</b>${previewConflict(x, i)}<br><small>${esc([x.title, x.city, x.venue, x.slot, x.status, x.note, x.seat, x.setlist, x.rating && x.rating + ' 星', x.memories?.length && x.memories.length + ' 张照片'].filter(Boolean).join(' · '))}</small>`, 'version ' + (Number(useBackup.has(s.id)) === i ? 'chosen' : ''))).join('')}</div></section>`).join('')}`
+      ? '<p class="notice">' + LiveMemoI18n.t('restore.fullNotice') + '</p>'
+     : `<p class="notice">${LiveMemoI18n.t('restore.mergeNotice', { added, same: pairs.length - diff.length - added, conflict: diff.length })}</p>
+ ${mode === 'select' ? btn('selectAll', selected.size ? LiveMemoI18n.t('restore.deselectAll') : LiveMemoI18n.t('restore.selectAll'), 'pill') + state.items.map((s) => btn('select:' + s.id, ic(selected.has(s.id) ? 'Check' : 'Plus', 17) + esc(s.start + ' · ' + s.artist + ' ' + slotLabel(s.slot)), 'row')).join('') : ''}
+ ${diff.length ? '<h2>' + LiveMemoI18n.t('restore.conflicts') + '</h2>' : ''}
+ ${diff.map(({ s, current }) => `<section class="panel"><b>${esc(s.start + ' ' + s.artist)}</b><div class="pair">${[current, s].map((x, i) => btn('resolve:' + i + ':' + s.id, `<b>${i ? LiveMemoI18n.t('restore.useBackup') : LiveMemoI18n.t('restore.keepLocal')}</b>${previewConflict(x, i)}<br><small>${esc([x.title, x.city, x.venue, slotLabel(x.slot), filterLabel('status', x.status), x.note, x.seat, x.setlist, x.rating && LiveMemoI18n.t('restore.stars', { count: x.rating }), x.memories?.length && LiveMemoI18n.t(x.memories.length === 1 ? 'restore.photoOne' : 'restore.photos', { count: x.memories.length })].filter(Boolean).join(' · '))}</small>`, 'version ' + (Number(useBackup.has(s.id)) === i ? 'chosen' : ''))).join('')}</div></section>`).join('')}`
  }
- ${btn('applyRestore', mode === 'full' ? '替换为备份内容' : '确认恢复', 'primary', mode === 'select' && !selected.size ? 'disabled' : '')}${btn('back', '仅校验，不恢复', 'plain')}`
+ ${btn('applyRestore', mode === 'full' ? LiveMemoI18n.t('restore.replace') : LiveMemoI18n.t('restore.confirm'), 'primary', mode === 'select' && !selected.size ? 'disabled' : '')}${btn('back', LiveMemoI18n.t('restore.verifyOnly'), 'plain')}`
   )
 }
 async function doRestore() {
@@ -432,7 +441,7 @@ async function doRestore() {
     discardIncoming()
     filters = {}
     go('home', {}, true)
-    toast('恢复完成，已保留操作前的版本')
+    toast(LiveMemoI18n.t('restore.done'))
   }
 }
 
@@ -440,10 +449,10 @@ async function dataAction(a, v) {
   switch (a) {
     case 'interval':
       sheet(
-        '提醒频率',
+        LiveMemoI18n.t('backup.interval'),
         [1, 7, 14, 30]
           .map((n) =>
-            row('remind:' + n, 'CalendarDays', '每 ' + n + ' 天', n === db.reminder ? '已选' : ''),
+            row('remind:' + n, 'CalendarDays', backupCount('backup.everyDays', n), n === db.reminder ? LiveMemoI18n.t('backup.chosen') : ''),
           )
           .join(''),
       )
@@ -457,7 +466,7 @@ async function dataAction(a, v) {
     case 'pack':
     case 'images':
     case 'book':
-      await task('正在生成文件', async () => {
+      await task(LiveMemoI18n.t('backup.generating'), async () => {
         const state = structuredClone(db),
           revision = ledger.revision
         const blob =
@@ -467,12 +476,12 @@ async function dataAction(a, v) {
         const name = 'LiveMemo-' + a + '-' + today() + (a === 'book' ? '.html' : '.zip')
         render()
         sheet(
-          '文件已生成',
+          LiveMemoI18n.t('backup.fileReady'),
           '<p class="notice">' +
             name +
             '　·　' +
             fmtSize(blob.size) +
-            '</p><button class="primary" id="getFile">保存到设备</button><p class="notice">完整备份可再次选择文件进行校验。请妥善保管含有行程和照片的文件。</p>',
+            '</p><button class="primary" id="getFile">' + LiveMemoI18n.t('backup.saveDevice') + '</button><p class="notice">' + LiveMemoI18n.t('backup.fileNotice') + '</p>',
         )
         $('#getFile').onclick = async () => {
           download(blob, name)
@@ -480,7 +489,7 @@ async function dataAction(a, v) {
             await save('', 0, { lastExport: Date.now(), changes: 0 })
             render()
           }
-          $('#getFile').textContent = '再次保存'
+          $('#getFile').textContent = LiveMemoI18n.t('backup.saveAgain')
         }
       })
       break
@@ -515,8 +524,8 @@ async function dataAction(a, v) {
       break
     case 'applyRestore':
       confirmBox(
-        '确认恢复',
-        incoming.mode === 'full' ? '将用备份替换本机全部收藏。' : '将按照你的选择合并演出。',
+        LiveMemoI18n.t('restore.confirm'),
+        incoming.mode === 'full' ? LiveMemoI18n.t('restore.confirmFull') : LiveMemoI18n.t('restore.confirmMerge'),
         'doRestore',
       )
       break
@@ -525,8 +534,8 @@ async function dataAction(a, v) {
       break
     case 'point':
       confirmBox(
-        '恢复此版本',
-        '将恢复到 ' + stamp(ledger.history[v].at) + ' 操作前的收藏。',
+        LiveMemoI18n.t('history.restoreTitle'),
+        LiveMemoI18n.t('history.restoreNotice', { time: stamp(ledger.history[v].at) }),
         'rollback:' + v,
       )
       break
@@ -534,23 +543,23 @@ async function dataAction(a, v) {
       revertTo(ledger.history[v].data)
       if (await save('回退历史版本')) {
         go('home', {}, true)
-        toast('历史版本已恢复')
+        toast(LiveMemoI18n.t('history.restored'))
       }
       break
     case 'trashed':
       sheet(
-        '已删除的演出',
-        btn('undo:' + v, '恢复演出', 'dark') + btn('purge:' + v, '从回收站移除', 'plain red'),
+        LiveMemoI18n.t('trash.deleted'),
+        btn('undo:' + v, LiveMemoI18n.t('trash.restore'), 'dark') + btn('purge:' + v, LiveMemoI18n.t('trash.remove'), 'plain red'),
       )
       break
     case 'purge':
-      confirmBox('从回收站移除', '移除后仅可从历史版本或备份中找回。', 'forgetRecord:' + v)
+      confirmBox(LiveMemoI18n.t('trash.remove'), LiveMemoI18n.t('trash.removeNotice'), 'forgetRecord:' + v)
       break
     case 'forgetRecord':
     case 'undo': {
       const s = db.trash.find((s) => s.id === v)
       if (a === 'undo') {
-        if (duplicate(s) || find(v)) return sheet('已有相同记录', btn('close', '保留在回收站', 'dark'))
+        if (duplicate(s) || find(v)) return sheet(LiveMemoI18n.t('trash.duplicate'), btn('close', LiveMemoI18n.t('trash.keep'), 'dark'))
         delete s.deleted
         db.items.push(s)
         sort()

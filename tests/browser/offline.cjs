@@ -1,0 +1,161 @@
+// Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const { createServer } = require('node:http')
+const { readFileSync } = require('node:fs')
+const { join, extname } = require('node:path')
+const { once } = require('node:events')
+const root = join(__dirname, '..', '..')
+const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+const server = createServer((req, res) => {
+  const file = req.url === '/' ? 'index.html' : req.url.slice(1)
+  if (!/^[\w.-]+$/.test(file) || !types[extname(file)]) return res.writeHead(404).end()
+  res.setHeader('Content-Type', types[extname(file)] + '; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store')
+  res.end(readFileSync(join(root, file)))
+})
+const labels = { 'zh-CN': '现场', 'zh-TW': '現場', en: 'Shows', ja: 'ライブ' }
+async function run() {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + server.address().port + '/'
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    const context = await browser.newContext({ viewport: { width: 375, height: 760 } })
+    const errors = []
+    context.on('page', p => {
+      p.setDefaultTimeout(6000)
+      p.on('pageerror', e => errors.push(e.stack))
+      p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    })
+    let page = await context.newPage()
+    const click = action => page.click('[data-a="' + action + '"]')
+    const check = async lang => {
+      await page.waitForSelector('nav')
+      assert.equal(await page.getAttribute('html', 'lang'), lang)
+      assert.equal(await page.getAttribute('nav [data-a=home]', 'aria-label'), labels[lang])
+      assert.equal(await page.evaluate(() => navigator.onLine), false)
+      assert.equal(await page.evaluate(() => localStorage.getItem('livememo.locale')), lang)
+      assert.equal(await page.title(), await page.evaluate(() => 'LiveMemo · ' + LiveMemoI18n.t('app.title')))
+    }
+    await page.goto(url)
+    assert.deepEqual(errors, [])
+    await page.waitForFunction(() => navigator.serviceWorker.controller && readyOffline)
+    const cache = await page.evaluate(async () => {
+      const store = await caches.open(CACHE_ID)
+      return Promise.all(CACHE_LIST.map(async f => [f, (await store.match(f))?.ok]))
+    })
+    assert(cache.every(([, ok]) => ok))
+    for (const f of ['i18n.js', 'i18n-locales.js']) assert(cache.some(([file]) => file === f))
+    console.log(cache.length, 'cached files')
+    await context.setOffline(true)
+    server.close()
+    // Traverse every ordered pair, including switches back into the default language.
+    const route = ['zh-CN','en','ja','en','zh-TW','ja','zh-TW','en','zh-CN','ja','zh-CN','zh-TW','zh-CN']
+    const pairs = new Set()
+    for (const [i, lang] of route.entries()) {
+      if (!i) continue
+      await click('me')
+      assert.equal(await page.inputValue('#localeSelect'), route[i-1])
+      await page.selectOption('#localeSelect', lang)
+      await check(lang)
+      await page.reload()
+      await check(lang)
+      pairs.add(route[i-1] + ' → ' + lang)
+    }
+    assert.equal(pairs.size, 12)
+    console.log('All 12 offline transitions and reloads passed')
+    for (const lang of ['en','ja','zh-TW','zh-CN']) {
+      await click('me')
+      await page.selectOption('#localeSelect',lang)
+      await page.close()
+      page = await context.newPage()
+      await page.goto(url)
+      await check(lang)
+      await page.waitForFunction(() => readyOffline)
+      await click('me')
+      assert.equal(await page.inputValue('#localeSelect'), lang)
+      await click('name')
+      await page.waitForSelector('#signature')
+      await click('close')
+      for (const tab of ['calendar','recap','add']) await click(tab)
+      await click('paste')
+      await page.fill('#text','')
+      await click('example')
+      await click('parse')
+      await page.waitForSelector('.review-summary')
+      const entries = await page.evaluate(() => review.map(r => [r.s?.start, r.issues]))
+      assert.equal(entries.length,3,JSON.stringify(entries))
+      assert(entries.every(([date]) => date),JSON.stringify(entries))
+      await page.reload()
+      await check(lang)
+      if (lang === 'en') {
+        await click('manual')
+        await page.fill('[name=artist]','Echo <Live>')
+        await page.fill('[name=city]','Tokyo')
+        const year = await page.evaluate(() => db.year)
+        await page.fill('[name=start]',year + '-01-01')
+        await page.fill('[name=end]',year + '-01-02')
+        await page.click('#editor button.primary')
+        await page.waitForSelector('.daytabs')
+      }
+      for (const width of [375,320]) {
+        await page.setViewportSize({width,height:760})
+        const report = await page.evaluate(async () => {
+          const issues = []
+          const original = LiveMemoI18n.t
+          LiveMemoI18n.t = (key, params) => {
+            const result = original(key, params)
+            if (result === key || /\{\w+\}/.test(result)) issues.push([key, result])
+            return result
+          }
+          const before = JSON.stringify(db)
+          const scan = name => {
+            const text = document.body.innerText + [...document.querySelectorAll('[aria-label],[placeholder],[title]')]
+              .map(el => [el.ariaLabel,el.placeholder,el.title].join(' ')).join(' ')
+            if (LiveMemoI18n.getLocale() === 'en') {
+              const cn = text.replace(/简体中文|繁體中文|日本語/g, '').match(/[一-龥]+/g)
+              if (cn) issues.push([name,cn])
+            }
+            if (document.body.scrollWidth > innerWidth) issues.push([name, innerWidth, ...[...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth).map(el=>el.tagName+'.'+el.className+' '+el.innerText?.slice(0,16)).slice(-4)])
+            if (/LiveMemoI18n|\bundefined\b/.test(text)) issues.push([name,'unrendered'])
+          }
+          for(const page of ['home','calendar','recap','me','backup','storage','timeline','trash','manage','album','add','paste','copy','detail','memory','edit']) {
+            draft = structuredClone(db.items[0])
+            go(page,{id:draft.id},true)
+            scan(page)
+          }
+          for(const layout of ['wall','tickets','journal']) {
+            go('labels',{layout},true)
+            scan(layout+' labels')
+            go('share',{layout},true)
+            scan(layout)
+            const result = await renderPoster(shareList(),layout,()=>false,posterStyle(layout))
+            if(!result?.blob?.size) issues.push([layout,'empty image'])
+            go('share',{layout,design:true,format:posterStyle(layout)},true)
+            scan(layout+' design')
+            go('share',{layout,format:posterStyle(layout)},true)
+            scan(layout+' format')
+          }
+          const ids = [db.items[0].id]
+          for (const layout of ['print', 'stub', 'type']) {
+            go('share',{ids,layout,format:posterStyle(layout)},true)
+            scan(layout+' single')
+          }
+          go('home',{},true)
+          if (before !== JSON.stringify(db)) issues.push('data mutated')
+          if (!(await book(db)).includes('lang="' + LiveMemoI18n.getLocale() + '"')) issues.push('book')
+          LiveMemoI18n.t = original
+          return issues
+        })
+        assert.deepEqual(report, [])
+      }
+      await page.setViewportSize({width:375,height:760})
+      console.log(lang, 'offline reopen, sample, screens, exports passed')
+      assert.deepEqual(errors, [])
+    }
+    assert.deepEqual(errors, [])
+  } finally { await browser.close() }
+}
+run().catch(e => { console.error(e); process.exitCode = 1 }).finally(() => server.close())

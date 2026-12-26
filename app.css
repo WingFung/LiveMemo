@@ -1795,13 +1795,15 @@ a#download {
 }
 .format-actions {
   display: grid;
-  grid-template-columns: auto 1fr 1.4fr;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, 1.4fr);
   margin-top: 14px;
 }
 .format-actions button {
   margin: 0 !important;
   min-height: 44px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: 6px;
 }
 .format-actions .small {
   padding-right: 12px;
@@ -2972,4 +2974,69 @@ dialog .choices:empty:has(+ .poster-actions) {
 }
 #posterSearch .notice {
   margin: 12px 0;
+}
+/* Language selector follows the settings rows while keeping a native select. */
+.locale-setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.locale-setting select {
+  width: auto;
+  max-width: 60%;
+  min-height: 44px;
+  margin: 0 0 0 auto;
+  padding: 8px 32px 8px 12px;
+  border: 0;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: .9rem;
+  text-align: right;
+}
+.locale-setting select:focus-visible { outline: 2px solid var(--theme-ink); outline-offset: 2px; }
+/* Localized empty hint while the native date control is not being edited. */
+.date-control { display: block; position: relative; }
+.date-control[data-empty="true"]:not(:focus-within)::after {
+  content: attr(data-placeholder);
+  position: absolute;
+  left: 12px;
+  top: calc(50% + 4px);
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 1rem;
+  pointer-events: none;
+}
+.date-control[data-empty="true"]:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
+
+/* Leave room for longer captions without shrinking the swatches. */
+:lang(en) .wall-color,
+:lang(ja) .wall-color {
+  grid-template-columns: 4.4em repeat(6, minmax(0, 1fr)) auto;
+  gap: 0 4px;
+}
+:lang(en) .wall-color > span,
+:lang(ja) .wall-color > span {
+  grid-column: 1 / -1;
+}
+.format-seg {
+  flex-wrap: wrap;
+}
+.format-seg button {
+  flex-basis: auto;
+}
+@media (max-width: 420px) {
+  :lang(en) .format-actions,
+  :lang(ja) .format-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  :lang(en) .format-actions .primary,
+  :lang(ja) .format-actions .primary {
+    grid-column: 1 / -1;
+  }
 }

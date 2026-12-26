@@ -3,21 +3,21 @@
 const wallLooks = { classic: '经典', rock: '摇滚', dream: '绮梦', film: '胶片' }
 const wallGrounds = [
   ['默认', '#101013'],
-  ['炭灰', '#38383e'],
-  ['靛蓝', '#182b47'],
-  ['松绿', '#1f4741'],
-  ['酒红', '#57283e'],
-  ['雾蓝', '#dbe6ef'],
-  ['暖白', '#f6f2e9'],
+  ['color.charcoal', '#38383e'],
+  ['color.indigo', '#182b47'],
+  ['color.green', '#1f4741'],
+  ['color.wine', '#57283e'],
+  ['color.mist', '#dbe6ef'],
+  ['color.warm', '#f6f2e9'],
 ]
 // The swatch is a hue. The actual ink is adjusted for each surface it sits on.
 const wallAccents = [
-  ['朱红', '#ff5752'],
-  ['琥珀', '#ffb448'],
-  ['青松', '#49bf90'],
-  ['海蓝', '#589fff'],
-  ['莓紫', '#d474cc'],
-  ['黑白', '#929292'],
+  ['color.red', '#ff5752'],
+  ['color.amber', '#ffb448'],
+  ['color.pine', '#49bf90'],
+  ['color.blue', '#589fff'],
+  ['color.berry', '#d474cc'],
+  ['color.mono', '#929292'],
 ]
 const oldAccents = { ocean: '#589fff', forest: '#49bf90', plum: '#d474cc', mono: '#929292' }
 const decals = {
@@ -29,32 +29,32 @@ const decals = {
   own: '我的贴图',
 }
 const ticketSwatches = [
-  ['象牙白', '#f7ebd3', '#ffc596'],
-  ['雾蓝', '#c4e0fc', '#cbbafb'],
-  ['薄荷', '#b3e6d4', '#f3ebbd'],
-  ['樱粉', '#ffcfdc', '#f9dda9'],
-  ['藤紫', '#d8c6fc', '#ffc9de'],
-  ['夜蓝', '#1d3460', '#513767'],
+  ['color.ivory', '#f7ebd3', '#ffc596'],
+  ['color.mist', '#c4e0fc', '#cbbafb'],
+  ['color.mint', '#b3e6d4', '#f3ebbd'],
+  ['color.pink', '#ffcfdc', '#f9dda9'],
+  ['color.violet', '#d8c6fc', '#ffc9de'],
+  ['color.midnight', '#1d3460', '#513767'],
 ]
 const wallContent = { stats: '统计', favorite: '年度最爱', stops: '城市足迹', none: '隐藏' }
 const wallBars = {
   theme: ['默认'],
-  ivory: ['米白', '#fff7e8', '#29221d', '#cd482a'],
-  ink: ['墨黑', '#20232c', '#fff7e9', '#ff9d70'],
-  ice: ['雾蓝', '#cbdffc', '#142f59', '#3155a2'],
-  rose: ['樱粉', '#ffd5e2', '#552541', '#a23963'],
-  mint: ['薄荷', '#bce8d6', '#153b36', '#116459'],
-  honey: ['蜂蜜', '#ffce74', '#382417', '#904415'],
+  ivory: ['color.cream', '#fff7e8', '#29221d', '#cd482a'],
+  ink: ['color.ink', '#20232c', '#fff7e9', '#ff9d70'],
+  ice: ['color.mist', '#cbdffc', '#142f59', '#3155a2'],
+  rose: ['color.pink', '#ffd5e2', '#552541', '#a23963'],
+  mint: ['color.mint', '#bce8d6', '#153b36', '#116459'],
+  honey: ['color.honey', '#ffce74', '#382417', '#904415'],
 }
 const ticketFinishes = { blend: '统一渐变', flat: '统一纯色', cycle: '四色轮换' }
 const defaultCycle = ['#ffddac', '#bde4d9', '#c7d8ff', '#ffd0d9']
 const sheetGrounds = [
-  ['深黑', '#101013'],
-  ['藏蓝', '#172438'],
-  ['松绿', '#1f4741'],
-  ['雾蓝', '#dbe6ef'],
-  ['米白', '#f8f2df'],
-  ['纯白', '#ffffff'],
+  ['color.black', '#101013'],
+  ['color.navy', '#172438'],
+  ['color.green', '#1f4741'],
+  ['color.mist', '#dbe6ef'],
+  ['color.cream', '#f8f2df'],
+  ['color.white', '#ffffff'],
 ]
 function decoration(layout, raw) {
   const pick = (options, value, fallback) =>

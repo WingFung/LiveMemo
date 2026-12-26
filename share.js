@@ -26,29 +26,29 @@ function labels() {
   const layout = view.layout
   const groups = nameGroups()
   const rows = layout === 'tickets' ? groups.flatMap((s) => s.members).sort(byDate) : groups
-  const name = styles[layout][0]
+  const name = LiveMemoI18n.t('share.layout.' + layout + '.name')
   const targets = Object.entries(styles).filter(([k]) => k !== layout)
   return (
-    topbar(name + ' · 短名称') +
+    topbar(name + ' · ' + LiveMemoI18n.t('alias.short')) +
     (rows.length
       ? `
-    <p class="notice">默认只修改${name}。清空后保存可恢复演出原名。</p>
+    <p class="notice">${LiveMemoI18n.t('alias.hint', { name })}</p>
     <form id="labels">
     ${rows.map((s) => field(esc(when(s) + ' · ' + s.city), s.id, shareAlias(s, layout) || shareName(s), 'maxlength="100" placeholder="' + esc(shareName(s)) + '"')).join('')}
     <div class="alias-actions">
-      <div>同时更新${targets.map(([key, [title]]) => `<label><input type="checkbox" data-sync="${key}">${title}</label>`).join('')}</div>
-      <small>仅同步本次改动，覆盖勾选模板中对应的名称。${layout === 'tickets' ? '连演合并时，采用本次改动中日期最早的名称。' : ''}</small>
-      <button class="primary">保存到${name}</button>
+      <div>${LiveMemoI18n.t('alias.sync')}${targets.map(([key]) => `<label><input type="checkbox" data-sync="${key}">${LiveMemoI18n.t('share.layout.' + key + '.name')}</label>`).join('')}</div>
+      <small>${LiveMemoI18n.t('alias.overwrite')}${layout === 'tickets' ? LiveMemoI18n.t('alias.early') : ''}</small>
+      <button class="primary">${LiveMemoI18n.t('alias.save', { name })}</button>
     </div></form>`
-      : '<p class="empty">本年暂无演出</p>')
+      : '<p class="empty">' + LiveMemoI18n.t('alias.empty') + '</p>')
   )
 }
 document.addEventListener('change', (e) => {
   if (!e.target.matches('#labels [data-sync]')) return
   const count = document.querySelectorAll('#labels [data-sync]:checked').length
   $('#labels button.primary').textContent = count
-    ? '保存到 ' + (1 + count) + ' 个模板'
-    : '保存到' + styles[view.layout][0]
+    ? LiveMemoI18n.t('alias.multi', { count: 1 + count })
+    : LiveMemoI18n.t('alias.save', { name: LiveMemoI18n.t('share.layout.' + view.layout + '.name') })
 })
 function assignAlias(s, key, value) {
   const labels = { ...s.shareLabels }
@@ -104,13 +104,13 @@ function editSingleCopy(s) {
   const original = singleCopy(s)
   const copy = view.singleCopy?.id === s.id ? view.singleCopy : original
   sheet(
-    '单场文字',
+    LiveMemoI18n.t('share.singleText'),
     `<form id="singleText">
-    ${field(s.picks ? '音乐节名称' : '艺人', 'artist', copy.artist, 'required maxlength="100"')}
-    ${field(s.picks ? '想看的艺人' : '演出名', 'title', copy.title, 'maxlength="300"')}
-    <p class="notice">只用于这次分享，不修改演出记录。</p>
-    <div class="flex">${btn('restoreText', '恢复原名', 'pill')}${s.short && !s.picks ? btn('compactText', '用短标题', 'pill') : ''}</div>
-    <button class="primary">应用文字</button></form>`,
+    ${field(s.picks ? LiveMemoI18n.t('share.festivalName') : LiveMemoI18n.t('share.artist'), 'artist', copy.artist, 'required maxlength="100"')}
+    ${field(s.picks ? LiveMemoI18n.t('share.lineupArtist') : LiveMemoI18n.t('share.showName'), 'title', copy.title, 'maxlength="300"')}
+    <p class="notice">${LiveMemoI18n.t('share.onlyShare')}</p>
+    <div class="flex">${btn('restoreText', LiveMemoI18n.t('share.restoreOriginal'), 'pill')}${s.short && !s.picks ? btn('compactText', LiveMemoI18n.t('share.shortTitle'), 'pill') : ''}</div>
+    <button class="primary">${LiveMemoI18n.t('share.applyText')}</button></form>`,
   )
   const form = $('#singleText')
   form.querySelector('[data-a=restoreText]').onclick = () => {
@@ -125,7 +125,7 @@ function editSingleCopy(s) {
   form.onsubmit = (e) => {
     e.preventDefault()
     const artist = form.elements.artist.value.trim()
-    if (!artist) return toast('请填写名称')
+    if (!artist) return toast(LiveMemoI18n.t('share.needName'))
     view.singleCopy = { id: s.id, artist, title: form.elements.title.value.trim() }
     modal.close()
     render()
@@ -134,17 +134,17 @@ function editSingleCopy(s) {
 function singleSettings() {
   const opts = db.options
   const flags = [
-    ['noDate', '隐藏日期', !!opts.noDate],
-    ['noCity', '隐藏城市', !!opts.noCity],
-    ['singleVenue', '显示场馆', opts.singleVenue ?? !opts.noCity],
-    ['singleSignature', '显示个人署名', opts.singleSignature !== false],
+    ['noDate', LiveMemoI18n.t('share.hideDate'), !!opts.noDate],
+    ['noCity', LiveMemoI18n.t('share.hideCity'), !!opts.noCity],
+    ['singleVenue', LiveMemoI18n.t('share.showVenue'), opts.singleVenue ?? !opts.noCity],
+    ['singleSignature', LiveMemoI18n.t('share.showSignature'), opts.singleSignature !== false],
   ]
   sheet(
-    '单场设置',
+    LiveMemoI18n.t('share.singleSettings'),
     `<form id="singleSettings">
     ${flags.map(([key, t, on]) => `<label class="row">${t}<input type="checkbox" name="${key}" ${on ? 'checked' : ''}></label>`).join('')}
-    <p class="notice">隐藏选项只影响排版文字。请检查海报本身是否印有日期、地点或个人信息。</p>
-    <button class="primary">应用设置</button></form>`,
+    <p class="notice">${LiveMemoI18n.t('share.privacy')}</p>
+    <button class="primary">${LiveMemoI18n.t('share.applySettings')}</button></form>`,
   )
   $('#singleSettings').onsubmit = async (e) => {
     e.preventDefault()
@@ -165,19 +165,19 @@ function singlePicker(s, layout) {
     render()
   }
   sheet(
-    '选择海报',
+    LiveMemoI18n.t('wall.choose'),
     `<div class="choices">${keys
       .map((k, i) =>
         btn(
           'localArt:' + i,
-          `<img src="${mediaURL(k)}" alt="海报 ${i + 1}">`,
+          `<img src="${mediaURL(k)}" alt="${LiveMemoI18n.t('wall.poster', { count: i + 1 })}">`,
           singleImage(s) === mediaURL(k) ? 'on' : '',
         ),
       )
       .join('')}</div>
     <input id="addPoster" type="file" accept="image/*" style="display:none">
     ${posterActions('localPhoto')}
-    <p class="notice">${s.art ? '新图会存入这场演出的海报图库。选图仅用于本次分享，原海报保持不变。' : '所选图片会保存为这场演出的海报。'}图片仅保存在本机。</p>`,
+    <p class="notice">${LiveMemoI18n.t(s.art ? 'wall.existing' : 'wall.new')}</p>`,
   )
   modal.querySelectorAll('[data-a^="localArt:"]').forEach((el, i) => {
     el.onclick = () => use(keys[i])
@@ -210,26 +210,20 @@ function currentLayout(shows) {
   return Object.hasOwn(available, view.layout) ? view.layout : recommend(shows)
 }
 function designName(layout, style) {
-  if (layout === 'wall') return wallLooks[style.look]
-  if (layout === 'journal') return decals[style.decal]
-  return ticketFinishes[style.finish]
+  if (layout === 'wall') return LiveMemoI18n.t('share.look.' + style.look)
+  if (layout === 'journal') return LiveMemoI18n.t('share.decal.' + style.decal)
+  return LiveMemoI18n.t('share.finish.' + style.finish)
 }
 function wallContentHint(content) {
-  if (content === 'none') return '画幅不变，底栏空间均分给每排海报'
-  if (content === 'stops')
-    return db.options.noCity
-      ? '已隐藏城市，TOUR STOPS 只列出场次和可见日期'
-      : 'TOUR STOPS 按首次到访顺序列出城市'
-  if (content === 'favorite')
-    return counts(shareList()).length
-      ? '按所选演出统计，次数相同的艺人并列显示'
-      : '没有记录艺人，暂时展示统计'
+  if (content === 'none') return LiveMemoI18n.t('share.footerNoneHint')
+  if (content === 'stops') return LiveMemoI18n.t(db.options.noCity ? 'share.stopsHiddenHint' : 'share.stopsHint')
+  if (content === 'favorite') return LiveMemoI18n.t(counts(shareList()).length ? 'share.favoriteHint' : 'share.noArtistsHint')
   const shows = shareList()
   return [
-    counts(shows).length + ' 组艺人',
-    shows.length + ' 场演出',
-    ...(db.options.noCity ? [] : [counts(shows, false).length + ' 座城市']),
-  ].join('　·　')
+    LiveMemoI18n.t('share.statArtists', { count: counts(shows).length }),
+    LiveMemoI18n.t('share.statShows', { count: shows.length }),
+    ...(db.options.noCity ? [] : [LiveMemoI18n.t('share.statCities', { count: counts(shows, false).length })]),
+  ].join(' · ')
 }
 function colorRow(key, label, value, current, reset, swatches) {
   const selected = value === reset
@@ -237,17 +231,17 @@ function colorRow(key, label, value, current, reset, swatches) {
   const preset = (id, name, hex) =>
     btn(
       'formatChoice:' + key + ':' + id,
-      hex ? `<i style="background:${hex}"></i>` : '默认',
+      hex ? `<i style="background:${hex}"></i>` : LiveMemoI18n.t('share.default'),
       hex ? 'tone' : 'tone-reset',
       `aria-label="${name}" title="${name}" aria-pressed="${value === id}"`,
     )
   return `<div class="wall-color" role="group" aria-label="${label}">
     <span>${label}</span>
-    ${preset(reset, '默认')}
-    ${swatches.map(([name, hex, id = hex]) => preset(id, name, hex)).join('')}
-    <label class="tone-picker ${custom ? 'is-custom' : ''}" title="自选${label}">
-      <i style="--tone:${current}"></i><span>自选</span>
-      <input type="color" aria-label="自选${label}" data-color="${key}" value="${current}">
+    ${preset(reset, LiveMemoI18n.t('share.default'))}
+    ${swatches.map(([name, hex, id = hex]) => preset(id, LiveMemoI18n.t(name), hex)).join('')}
+    <label class="tone-picker ${custom ? 'is-custom' : ''}" title="${LiveMemoI18n.t('share.customColor', { label })}">
+      <i style="--tone:${current}"></i><span>${LiveMemoI18n.t('share.custom')}</span>
+      <input type="color" aria-label="${LiveMemoI18n.t('share.customColor', { label })}" data-color="${key}" value="${current}">
     </label>
   </div>`
 }
@@ -266,11 +260,11 @@ function designPanel(layout, style) {
       .map(([id, [label, hex]]) => [label, hex, id])
     const classic = style.look === 'classic'
     const ground = classic
-      ? colorRow('ground', '背景色', style.ground, style.ground, wallGrounds[0][1], wallGrounds.slice(1))
+      ? colorRow('ground', LiveMemoI18n.t('share.backgroundColor'), style.ground, style.ground, wallGrounds[0][1], wallGrounds.slice(1))
       : ''
     const accent = colorRow(
       'accent',
-      '强调色',
+      LiveMemoI18n.t('share.accentColor'),
       style.accent,
       style.accent === 'auto' ? colors.dateInk : style.accent,
       'auto',
@@ -279,27 +273,27 @@ function designPanel(layout, style) {
     const footer =
       style.content === 'none'
         ? ''
-        : colorRow('bar', '底栏色', style.bar, colors.footerFill, 'theme', bars)
+        : colorRow('bar', LiveMemoI18n.t('share.footerColor'), style.bar, colors.footerFill, 'theme', bars)
     return `<div class="decisions walls" style="--ground:${style.ground};--contrast:${readableInk(style.ground, '#19191d', '#fff8ed')}">${Object.entries(
       wallLooks,
     )
       .map(([k, title]) =>
-        choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + title),
+        choice('look', k, '<i aria-hidden="true" class="sw-' + k + '"><b></b></i>' + LiveMemoI18n.t('share.look.' + k)),
       )
       .join('')}</div>
     <div class="wall-colors">${ground}${accent}</div>
-    <section class="wall-footer" aria-label="底栏">
-      <div class="wall-footer-head"><b>底栏</b><small>${wallContentHint(style.content)}</small></div>
-      <div class="format-seg" role="group" aria-label="底栏内容">${Object.entries(wallContent)
-        .map(([k, v]) => choice('content', k, v))
+    <section class="wall-footer" aria-label="${LiveMemoI18n.t('share.footer')}">
+      <div class="wall-footer-head"><b>${LiveMemoI18n.t('share.footer')}</b><small>${wallContentHint(style.content)}</small></div>
+      <div class="format-seg" role="group" aria-label="${LiveMemoI18n.t('share.footerContent')}">${Object.entries(wallContent)
+        .map(([k, v]) => choice('content', k, LiveMemoI18n.t('share.wallContent.' + k)))
         .join('')}</div>
       ${footer}
     </section>`
   }
   const { bg, spot } = sheetColors(layout, style)
   const colors = `<div class="wall-colors">
-    ${colorRow('ground', '背景色', style.ground, bg, 'auto', sheetGrounds)}
-    ${colorRow('accent', '强调色', style.accent, style.accent === 'auto' ? spot : style.accent, 'auto', wallAccents)}
+    ${colorRow('ground', LiveMemoI18n.t('share.backgroundColor'), style.ground, bg, 'auto', sheetGrounds)}
+    ${colorRow('accent', LiveMemoI18n.t('share.accentColor'), style.accent, style.accent === 'auto' ? spot : style.accent, 'auto', wallAccents)}
   </div>`
   if (layout === 'tickets') {
     const blend = style.finish === 'blend'
@@ -311,7 +305,7 @@ function designPanel(layout, style) {
             (blend ? 'linear-gradient(120deg,' + stock + ',' + end + ')' : stock) +
             '"></i>',
           '',
-          `aria-label="${name}" aria-pressed="${style.stock === stock && (!blend || style.end === end)}"`,
+          `aria-label="${LiveMemoI18n.t(name)}" aria-pressed="${style.stock === stock && (!blend || style.end === end)}"`,
         ),
       )
       .join('')
@@ -319,17 +313,17 @@ function designPanel(layout, style) {
       `<label class="choose-ink"><i style="background:${color}"></i>${title}<input type="color" value="${color}" data-color="${key}" aria-label="${title}"></label>`
     const cycle = style.finish === 'cycle'
     const controls = cycle
-      ? `<div class="ink-mix four-inks">${style.cycle.map((color, i) => input('cycle' + i, '第' + (i + 1) + '色', color)).join('')}</div>`
+      ? `<div class="ink-mix four-inks">${style.cycle.map((color, i) => input('cycle' + i, LiveMemoI18n.t('share.colorNumber', { count: i + 1 }), color)).join('')}</div>`
       : `<div class="ink-presets">${swatches}</div>
-      <div class="ink-mix">${input('stock', blend ? '起始色' : '自选票色')}${blend ? input('end', '结束色') : ''}</div>`
+      <div class="ink-mix">${input('stock', LiveMemoI18n.t(blend ? 'share.startColor' : 'share.customTicketColor'))}${blend ? input('end', LiveMemoI18n.t('share.endColor')) : ''}</div>`
     const hint = cycle
-      ? '点选每种颜色，按演出顺序循环使用'
+      ? LiveMemoI18n.t('share.cycleHint')
       : ticketInk(style).wash
-        ? '为看清文字，已自动调浅票面'
-        : '字色会根据票面明暗自动适配'
+        ? LiveMemoI18n.t('share.lightenedHint')
+        : LiveMemoI18n.t('share.contrastHint')
     return `<div class="ticket-style">
-      <div class="format-seg" role="group" aria-label="票色">${Object.entries(ticketFinishes)
-        .map(([k, v]) => choice('finish', k, v))
+      <div class="format-seg" role="group" aria-label="${LiveMemoI18n.t('share.ticketColor')}">${Object.entries(ticketFinishes)
+        .map(([k, v]) => choice('finish', k, LiveMemoI18n.t('share.finish.' + k)))
         .join('')}</div>
       ${controls}
       <p class="design-hint">${hint}</p>
@@ -342,19 +336,19 @@ function designPanel(layout, style) {
       choice(
         'decal',
         k,
-        '<canvas data-stamp="' + k + '" width="180" height="110" aria-hidden="true"></canvas>' + name,
+        '<canvas data-stamp="' + k + '" width="180" height="110" aria-hidden="true"></canvas>' + LiveMemoI18n.t('share.decal.' + k),
       ),
     )
     .join('')
   const upload = btn(
     'formatUpload',
-    ic('ImagePlus', 17) + (src ? '换一张' : '从相册添加贴图'),
+    ic('ImagePlus', 17) + (src ? LiveMemoI18n.t('wall.replace') : LiveMemoI18n.t('wall.sticker')),
     'pick-sticker',
   )
   return `<div class="decisions stickers">${options}</div>
-    <div class="sticker-files">${src ? choice('decal', 'own', '<img src="' + src + '" alt="">我的贴图') + upload + btn('formatRemove', '移除', 'remove-sticker') : upload}</div>
+    <div class="sticker-files">${src ? choice('decal', 'own', '<img src="' + src + '" alt="">' + LiveMemoI18n.t('share.decal.own')) + upload + btn('formatRemove', LiveMemoI18n.t('photo.remove'), 'remove-sticker') : upload}</div>
     <input id="stickerFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden style="display:none">
-    <p class="design-hint">推荐透明 PNG，原比例放在年份右侧</p>${colors}`
+    <p class="design-hint">${LiveMemoI18n.t('wall.png')}</p>${colors}`
 }
 function paintStamps() {
   for (const el of document.querySelectorAll('[data-stamp]')) {
@@ -390,15 +384,15 @@ document.addEventListener('change', async (e) => {
   render()
 })
 function formatActions(label) {
-  return `<div class="format-actions">${btn('formatReset', '恢复默认', 'small')}${btn('formatCancel', '取消', 'plain')}${btn('formatApply', '保存' + label, 'primary')}</div>`
+  return `<div class="format-actions">${btn('formatReset', LiveMemoI18n.t('share.resetDefault'), 'small')}${btn('formatCancel', LiveMemoI18n.t('common.cancel'), 'plain')}${btn('formatApply', LiveMemoI18n.t('share.saveFormat', { label }), 'primary')}</div>`
 }
 function wallSizeNote(shows, style, plan) {
   const n = cards(shows).length
   const grid = wallGrid(n, plan.cols, style)
   if (!grid.overflow) return ''
   const cols = plan.choices.find((c) => !wallGrid(n, c, style).overflow)
-  const tip = cols ? `选 ${cols} 列以上可用 ${grid.label}` : '建议减少所选演出'
-  return `<p class="grid-note">当前行数过多，预览和导出暂用不限比例。${tip}。</p>`
+  const tip = cols ? LiveMemoI18n.t('wall.columns', { cols, label: grid.label }) : LiveMemoI18n.t('wall.reduce')
+  return `<p class="grid-note">${LiveMemoI18n.t('wall.overflow')} ${tip}</p>`
 }
 function typographyPanel(layout, shows, style) {
   const plan = columnPlan(layout, shows, style)
@@ -410,36 +404,36 @@ function typographyPanel(layout, shows, style) {
       layout === 'wall'
         ? row(
             'aspect',
-            '比例',
-            Object.entries(wallAspects).map(([k, v]) => [k, v[0]]),
+            LiveMemoI18n.t('share.aspect'),
+            Object.entries(wallAspects).map(([k, v]) => [k, k === 'free' ? LiveMemoI18n.t('share.unlimited') : v[0]]),
           )
         : ''
     }
-    ${plan.choices.length > 1 ? row('columns', '列数', [[0, '自动'], ...plan.choices.map((v) => [v, v + '列'])], auto) : ''}
+    ${plan.choices.length > 1 ? row('columns', LiveMemoI18n.t('share.columns'), [[0, LiveMemoI18n.t('share.auto')], ...plan.choices.map((v) => [v, LiveMemoI18n.t('share.columnCount', { count: v })])], auto) : ''}
     ${layout === 'wall' ? wallSizeNote(shows, style, plan) : ''}
-    ${row('size', '字号', [
-      [88, '小'],
-      [100, '标准'],
-      [112, '大'],
+    ${row('size', LiveMemoI18n.t('share.fontSize'), [
+      [88, LiveMemoI18n.t('share.small')],
+      [100, LiveMemoI18n.t('share.standard')],
+      [112, LiveMemoI18n.t('share.large')],
     ])}
-    ${row('face', '字体', [
-      ['system', '黑体'],
-      ['book', '宋体'],
-      ['code', '等宽'],
+    ${row('face', LiveMemoI18n.t('share.font'), [
+      ['system', LiveMemoI18n.t('share.sans')],
+      ['book', LiveMemoI18n.t('share.serif')],
+      ['code', LiveMemoI18n.t('share.mono')],
     ])}
     ${
       Object.hasOwn(styles, layout)
         ? ''
         : row(
             'palette',
-            '字色',
+            LiveMemoI18n.t('share.textColor'),
             Object.entries(colorSets).map(([key, [name, fg, spot]]) => [
               key,
-              `<i style="background:${spot || '#e74622'}"></i>${name}`,
+              `<i style="background:${spot || '#e74622'}"></i>${LiveMemoI18n.t('share.palette.' + key)}`,
             ]),
           )
     }
-    ${formatActions('排版')}
+    ${formatActions(LiveMemoI18n.t('share.typography'))}
   </div>`
 }
 async function formatAction(a, v) {
@@ -488,67 +482,65 @@ function share() {
   const shows = shareList(),
     best = recommend(shows)
   const one = shows.length === 1
-  const choices = one ? singleStyles : styles
+  const choices = Object.fromEntries(Object.keys(one ? singleStyles : styles).map(key => [key, [LiveMemoI18n.t('share.layout.' + key + '.name'), LiveMemoI18n.t('share.layout.' + key + '.desc')]]))
   const layout = currentLayout(shows)
   const style = posterStyle(layout, view.format)
   const plan = columnPlan(layout, shows, style)
-  const formatButton = btn('formatStart', '<b>Aa</b> 排版', 'format-open')
+  const formatButton = btn('formatStart', '<b>Aa</b> ' + LiveMemoI18n.t('share.format'), 'format-open')
   const picture = one && singleImage(shows[0])
-  const scope = view.ids ? '自选' : view.past ? '已参加' : '含已购票'
-  const head = topbar(one ? '单场分享' : '制作分享图', shows.length ? formatButton : '')
+  const scope = view.ids ? LiveMemoI18n.t('share.custom') : view.past ? LiveMemoI18n.t('share.attended') : LiveMemoI18n.t('share.withTickets')
+  const head = topbar(one ? LiveMemoI18n.t('share.singleShare') : LiveMemoI18n.t('share.makeShare'), shows.length ? formatButton : '')
   const range = btn(
     'chooseShows',
-    ic('Tickets', 17) + scope + ' · ' + shows.length + ' 场' + ic('ChevronDown', 15),
+    ic('Tickets', 17) + scope + ' · ' + shows.length + ' ' + LiveMemoI18n.t(shows.length === 1 ? 'share.showOne' : 'share.showMany') + ic('ChevronDown', 15),
     'range-btn',
   )
   if (!shows.length)
-    return head + range + '<p class="notice">当前没有可展示的演出。点上方按钮重新选择场次。</p>'
+    return head + range + '<p class="notice">' + LiveMemoI18n.t('share.noShows') + '</p>'
   const tools = one
     ? [
-        ['singleArt', 'ImagePlus', picture ? '海报' : '加海报'],
-        ['singleText', 'Pencil', '文字'],
-        ['name', 'UserRoundPen', '署名'],
-        ['singleSettings', 'Settings2', '设置'],
+        ['singleArt', 'ImagePlus', picture ? LiveMemoI18n.t('share.poster') : LiveMemoI18n.t('share.addPoster')],
+        ['singleText', 'Pencil', LiveMemoI18n.t('share.text')],
+        ['name', 'UserRoundPen', LiveMemoI18n.t('share.signature')],
+        ['singleSettings', 'Settings2', LiveMemoI18n.t('share.settings')],
       ]
     : [
-        ...(layout === 'wall' ? [['covers', 'Image', '封面']] : []),
-        ['labels', 'Pencil', '短名称'],
-        ['name', 'UserRoundPen', '署名'],
-        ['sharePrefs', 'Settings2', '设置'],
+        ...(layout === 'wall' ? [['covers', 'Image', LiveMemoI18n.t('share.covers')]] : []),
+        ['labels', 'Pencil', LiveMemoI18n.t('share.shortNames')],
+        ['name', 'UserRoundPen', LiveMemoI18n.t('share.signature')],
+        ['sharePrefs', 'Settings2', LiveMemoI18n.t('share.settings')],
       ]
   const proof =
     layout === 'wall'
-      ? '<div class="proof wall-proof"><div class="wall-paper"><img id="print" alt="海报墙预览"><div class="wall-hits"></div></div></div>'
-      : btn('preview', '<img id="print" alt="轻点放大分享图">', 'proof')
+      ? '<div class="proof wall-proof"><div class="wall-paper"><img id="print" alt="' + LiveMemoI18n.t('wall.preview') + '"><div class="wall-hits"></div></div></div>'
+      : btn('preview', '<img id="print" alt="' + LiveMemoI18n.t('wall.expand') + '">', 'proof')
   const hint =
     layout === 'wall'
-      ? btn('zoomWall', '正在排版…', 'wall-zoom-btn', 'id="sizeHint" disabled')
-      : '<small id="sizeHint" aria-live="polite">正在排版…</small>'
+      ? btn('zoomWall', LiveMemoI18n.t('share.rendering'), 'wall-zoom-btn', 'id="sizeHint" disabled')
+      : '<small id="sizeHint" aria-live="polite">' + LiveMemoI18n.t('share.rendering') + '</small>'
   if (view.format) {
-    const editing = view.design ? '风格' : '排版'
+    const editing = LiveMemoI18n.t(view.design ? 'share.style' : 'share.typography')
     const info = view.design
       ? designName(layout, style)
       : plan.choices.length > 1
-        ? plan.cols + ' 列'
-        : '当前模板'
-    return `<header class="between studio format-head">${btn('formatCancel', ic('ChevronLeft') + '返回')}<b>${choices[layout][0]} · ${editing}</b><small>${info}</small></header>
+        ? LiveMemoI18n.t('share.columnCount', { count: plan.cols })
+        : LiveMemoI18n.t('share.currentTemplate')
+    return `<header class="between studio format-head">${btn('formatCancel', ic('ChevronLeft') + LiveMemoI18n.t('common.back'))}<b>${choices[layout][0]} · ${editing}</b><small>${info}</small></header>
       <div class="studio formatting ${view.design ? 'designing' : ''}">${proof}${hint}${view.design ? designPanel(layout, style) + formatActions(editing) : typographyPanel(layout, shows, style)}</div>`
   }
   const layoutInfo =
     layout === 'wall' && style.aspect !== 'free'
-      ? (currentWallGrid(shows, style).overflow ? '不限' : wallAspects[style.aspect][0]) +
-        ' · ' +
-        plan.cols +
-        '列'
+      ? (currentWallGrid(shows, style).overflow ? LiveMemoI18n.t('share.unlimited') : wallAspects[style.aspect][0]) +
+        ' · ' + LiveMemoI18n.t('share.columnCount', { count: plan.cols })
       : plan.choices.length > 1
-        ? (plan.choices.includes(style.columns) ? '' : '自动 · ') + plan.cols + ' 列'
+        ? (plan.choices.includes(style.columns) ? '' : LiveMemoI18n.t('share.auto') + ' · ') + LiveMemoI18n.t('share.columnCount', { count: plan.cols })
         : style.size + '%'
   return (
     head +
     `<div class="studio ${one ? 'solo' : ''}">
     <div class="between">${range}${hint}</div>
     ${proof}
-    <div class="template-strip" role="group" aria-label="选择模板">${Object.entries(choices)
+    <div class="template-strip" role="group" aria-label="${LiveMemoI18n.t('share.chooseLayout')}">${Object.entries(choices)
       .map(([key, [name]]) =>
         btn(
           'layout:' + key,
@@ -560,12 +552,12 @@ function share() {
         ),
       )
       .join('')}</div>
-    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>风格</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>排版</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
-    <p class="style-tip">${best === layout ? '<b>推荐</b>' : ''}${one && !picture ? '点「加海报」即可使用原幅和海报票根' : layout === 'wall' && style.content === 'none' ? '点海报编辑，在「风格」中恢复底栏' : choices[layout][1]}</p>
+    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>${LiveMemoI18n.t('share.style')}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>${LiveMemoI18n.t('share.typography')}</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
+    <p class="style-tip">${best === layout ? '<b>' + LiveMemoI18n.t('share.recommended') + '</b>' : ''}${one && !picture ? LiveMemoI18n.t('share.addPosterTip') : layout === 'wall' && style.content === 'none' ? LiveMemoI18n.t('wall.hidden') : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
-    ${btn('export', ic('Share2', 18) + '导出高清图片', 'primary', 'disabled')}
+    ${btn('export', ic('Share2', 18) + LiveMemoI18n.t('share.exportImage'), 'primary', 'disabled')}
     <a id="download" class="center small" download="LiveMemo-${db.year}.jpg"></a>
-    ${!one && !view.ids ? row('archiveYear', 'Bookmark', '存入年度回顾', db.recaps[db.year] ? '更新' : '') : ''}
+    ${!one && !view.ids ? row('archiveYear', 'Bookmark', LiveMemoI18n.t('wall.archive'), db.recaps[db.year] ? LiveMemoI18n.t('wall.update') : '') : ''}
   </div>`
   )
 }
@@ -574,11 +566,11 @@ function chooseShows() {
   const selected = new Set(shareList().map((s) => s.id))
   const artists = counts(available).map(([a]) => a)
   sheet(
-    '选择演出',
+    LiveMemoI18n.t('share.chooseShows'),
     `<form id="pickShows"><div class="flex">
-    ${btn('pickScope:all', '含已购票', 'pill')}${btn('pickScope:past', '仅已参加', 'pill')}${btn('pickScope:none', '清空', 'pill')}
+    ${btn('pickScope:all', LiveMemoI18n.t('share.withTickets'), 'pill')}${btn('pickScope:past', LiveMemoI18n.t('share.attendedOnly'), 'pill')}${btn('pickScope:none', LiveMemoI18n.t('share.clearSelection'), 'pill')}
     </div>
-    ${artists.length > 1 ? `<select id="byArtist" aria-label="按艺人选择"><option value="">按艺人快速选择</option>${artists.map((a) => `<option>${esc(a)}</option>`).join('')}</select>` : ''}
+    ${artists.length > 1 ? `<select id="byArtist" aria-label="${LiveMemoI18n.t('share.byArtist')}"><option value="">${LiveMemoI18n.t('share.quickArtist')}</option>${artists.map((a) => `<option>${esc(a)}</option>`).join('')}</select>` : ''}
     ${available
       .map(
         (s) => `<label class="row">
@@ -595,7 +587,7 @@ function chooseShows() {
   const sync = () => {
     const n = choices().length
     submit.disabled = !n
-    submit.textContent = n ? '使用这 ' + n + ' 场' : '请选择演出'
+    submit.textContent = n ? LiveMemoI18n.t(n === 1 ? 'share.useOne' : 'share.useMany', { count: n }) : LiveMemoI18n.t('share.selectShows')
   }
   form.onchange = (e) => {
     if (e?.target.id === 'byArtist' && e.target.value) {
@@ -623,20 +615,20 @@ function chooseShows() {
 function sharePreferences() {
   const opts = db.options
   sheet(
-    '分享设置',
+    LiveMemoI18n.t('share.generalSettings'),
     '<form id="options">' +
-      field('主标题', 'title', opts.title || 'MY LIVE TOUR', 'maxlength="24"') +
+      field(LiveMemoI18n.t('share.mainTitle'), 'title', opts.title || 'MY LIVE TOUR', 'maxlength="24"') +
       [
-        ['noCity', '隐藏城市'],
-        ['noDate', '隐藏日期'],
-        ['showVenue', '显示场馆'],
+        ['noCity', LiveMemoI18n.t('share.hideCity')],
+        ['noDate', LiveMemoI18n.t('share.hideDate')],
+        ['showVenue', LiveMemoI18n.t('share.showVenue')],
       ]
         .map(
           ([k, t]) =>
             `<label class="row">${t}<input type="checkbox" name="${k}" ${opts[k] ? 'checked' : ''}></label>`,
         )
         .join('') +
-      '<button class="primary">应用设置</button></form>',
+      '<button class="primary">' + LiveMemoI18n.t('share.applySettings') + '</button></form>',
   )
   $('#options').onsubmit = async (e) => {
     e.preventDefault()
@@ -704,7 +696,7 @@ function coverSheet(scroll = 0) {
     cards(shareList())
       .map((s) => {
         const art = wallSource(s)
-        const action = art ? '编辑' : '加海报'
+        const action = art ? LiveMemoI18n.t('detail.edit') : LiveMemoI18n.t('wall.add')
         return btn(
           'reframe:' + s.id,
           cover({ ...s, art, crop: wallPosition(s) }) +
@@ -713,7 +705,7 @@ function coverSheet(scroll = 0) {
         )
       })
       .join('')
-  sheet('海报墙封面', '<p class="notice">点海报调整取景、换图或修改短名称。</p>' + cardsHTML())
+  sheet(LiveMemoI18n.t('wall.cover'), '<p class="notice">' + LiveMemoI18n.t('wall.tip') + '</p>' + cardsHTML())
   const h = wallPreviewHeight()
   for (const cover of modal.querySelectorAll('.wall-mini .cover')) {
     cover.style.aspectRatio = wallWidth + '/' + h
@@ -735,24 +727,24 @@ function editWallPhoto(id, origin) {
     upload
   const picks = unique(s.members.flatMap((m) => m.picks || []))
   sheet(
-    '编辑海报',
+    LiveMemoI18n.t('wall.edit'),
     `<div class="crop-title clip">${esc([when(s), s.city, s.artist].join(' · '))}</div>
-    <label class="tile-name">短名称<input type="text" maxlength="100" value="${esc(sourceName)}" placeholder="${esc(shareName(s))}" enterkeyhint="done"></label>
+    <label class="tile-name">${LiveMemoI18n.t('alias.short')}<input type="text" maxlength="100" value="${esc(sourceName)}" placeholder="${esc(shareName(s))}" enterkeyhint="done"></label>
     <div class="tile-crop">
-    <div class="wall-stage"><canvas width="696" height="${Math.round(wallHeight * 3)}" aria-label="拖动调整海报位置，双指缩放"></canvas></div>
-    <p class="design-hint">拖动海报调整位置，双指缩放</p>
+    <div class="wall-stage"><canvas width="696" height="${Math.round(wallHeight * 3)}" aria-label="${LiveMemoI18n.t('wall.drag')}"></canvas></div>
+    <p class="design-hint">${LiveMemoI18n.t('wall.drag')}</p>
     <div class="crop-modes format-seg">
-      <button type="button">铺满</button><button type="button">完整显示</button><button type="button">恢复原图位置</button>
+      <button type="button">${LiveMemoI18n.t('wall.fill')}</button><button type="button">${LiveMemoI18n.t('wall.fit')}</button><button type="button">${LiveMemoI18n.t('wall.reset')}</button>
     </div>
-    <div class="wall-sliders">${['z', 'x', 'y'].map((k, i) => `<label>${['缩放', '左右', '上下'][i]}<input type="range" data-axis="${k}" min="${i ? 0 : 1}" max="${i ? 100 : 3}" step="${i ? 1 : 0.01}"><output></output></label>`).join('')}</div>
+    <div class="wall-sliders">${['z', 'x', 'y'].map((k, i) => `<label>${[LiveMemoI18n.t('crop.zoom'), LiveMemoI18n.t('wall.x'), LiveMemoI18n.t('wall.y')][i]}<input type="range" data-axis="${k}" min="${i ? 0 : 1}" max="${i ? 100 : 3}" step="${i ? 1 : 0.01}"><output></output></label>`).join('')}</div>
     </div>
     <input type="file" accept="image/*" id="tileUpload" hidden style="display:none">
     <div class="tile-media">
-      <button type="button" class="tile-add">${ic('ImagePlus', 18)}${initial ? '相册换图' : '添加海报'}</button>
-      <div class="wall-roll" aria-label="选择海报">${choices.map((k, i) => `<button type="button" aria-label="${k === wallOriginal(s) ? '原海报' : '备选海报 ' + (i + 1)}"><img src="${mediaURL(k)}" alt="">${k === wallOriginal(s) ? '<span>原图</span>' : ''}</button>`).join('')}</div>
+      <button type="button" class="tile-add">${ic('ImagePlus', 18)}${initial ? LiveMemoI18n.t('wall.photo') : LiveMemoI18n.t('share.addPoster')}</button>
+      <div class="wall-roll" aria-label="${LiveMemoI18n.t('wall.choose')}">${choices.map((k, i) => `<button type="button" aria-label="${k === wallOriginal(s) ? LiveMemoI18n.t('wall.original') : LiveMemoI18n.t('wall.option', { count: i + 1 })}"><img src="${mediaURL(k)}" alt="">${k === wallOriginal(s) ? '<span>' + LiveMemoI18n.t('wall.source') + '</span>' : ''}</button>`).join('')}</div>
     </div>
-    <p class="design-hint tile-feedback">只更新海报墙，保留收藏里的原图和名称</p>
-    <div class="controls wall-buttons"><button type="button" class="plain">取消</button><button type="button" class="primary" disabled>保存修改</button></div>`,
+    <p class="design-hint tile-feedback">${LiveMemoI18n.t('wall.only')}</p>
+    <div class="controls wall-buttons"><button type="button" class="plain">${LiveMemoI18n.t('common.cancel')}</button><button type="button" class="primary" disabled>${LiveMemoI18n.t('wall.save')}</button></div>`,
   )
   modal.classList.add('tile-editor')
   modal.scrollTop = 0
@@ -781,11 +773,11 @@ function editWallPhoto(id, origin) {
     add.disabled = false
     if (previous !== ref) return
     if (!key) {
-      notice.textContent = '图片无法读取，请选择 25 MB 内的 JPG、PNG 或 WebP'
+      notice.textContent = LiveMemoI18n.t('wall.invalid')
       return
     }
     upload = { key, file }
-    notice.textContent = '保存后仅在海报墙使用这张图片'
+    notice.textContent = LiveMemoI18n.t('wall.use')
     select(key)
   }
   const points = new Map()
@@ -819,7 +811,7 @@ function editWallPhoto(id, origin) {
   const select = (k) => {
     if (upload && upload.key !== k) {
       upload = null
-      notice.textContent = '只更新海报墙，保留收藏里的原图和名称'
+      notice.textContent = LiveMemoI18n.t('wall.only')
     }
     ref = k
     $('.tile-crop').hidden = !ref
@@ -847,13 +839,13 @@ function editWallPhoto(id, origin) {
       if (canvas.isConnected && modal.open && next === img) {
         paint()
         apply.disabled = false
-        $('.wall-stage + p').textContent = '拖动海报调整位置，双指缩放'
+        $('.wall-stage + p').textContent = LiveMemoI18n.t('wall.drag')
       }
     }
     next.onerror = () => {
       if (local) URL.revokeObjectURL(local)
       if (canvas.isConnected && modal.open && next === img)
-        $('.wall-stage + p').textContent = '图片读取失败，请更换海报'
+        $('.wall-stage + p').textContent = LiveMemoI18n.t('wall.error')
     }
     next.src = local || mediaURL(k)
     paint()
@@ -952,7 +944,7 @@ function mountWall(el, result, style) {
         'editTile:' + id,
         '',
         'wall-hit',
-        `aria-label="编辑 ${esc(label)}" style="left:${100 * x}%;top:${100 * y}%;width:${100 * w}%;height:${100 * h}%"`,
+        `aria-label="${LiveMemoI18n.t('wall.editItem', { name: esc(label) })}" style="left:${100 * x}%;top:${100 * y}%;width:${100 * w}%;height:${100 * h}%"`,
       ),
     )
     .join('')
@@ -962,18 +954,18 @@ function mountWall(el, result, style) {
       'formatDesign',
       '',
       'wall-hit',
-      'aria-label="更换底栏" style="inset:' + 100 * (last.y + last.h) + '% 4% 0"',
+      'aria-label="' + LiveMemoI18n.t('wall.footer') + '" style="inset:' + 100 * (last.y + last.h) + '% 4% 0"',
     )
   }
   const grid = currentWallGrid(shareList(), style)
   const zoom = $('#sizeHint')
   zoom.innerHTML =
-    (grid.overflow ? '不限 ' : view.format ? '导出 ' : '') +
+    (grid.overflow ? LiveMemoI18n.t('share.unlimited') + ' ' : view.format ? LiveMemoI18n.t('share.exportPrefix') : '') +
     result.width +
     ' × ' +
     result.height +
     ic('Maximize2', 14) +
-    '放大编辑'
+    LiveMemoI18n.t('wall.zoom')
   zoom.disabled = false
 }
 function zoomWall(scroll = 0) {
@@ -983,7 +975,7 @@ function zoomWall(scroll = 0) {
   paper.querySelector('img').removeAttribute('id')
   const footer = paper.querySelector('[data-a=formatDesign]')
   if (footer) footer.onclick = () => modal.close()
-  sheet('点海报编辑', '')
+  sheet(LiveMemoI18n.t('wall.tap'), '')
   modal.className = 'wall-zoom'
   modal.append(paper)
   modal.scrollTop = scroll
@@ -1022,7 +1014,7 @@ async function shareAction(a, v) {
     const k = uid()
     storedMedia.set(k, shareBlob)
     db.recaps[db.year] = k
-    if (await save('保存年度回顾')) toast('已保存至「我的 · 年度回顾」')
+    if (await save('保存年度回顾')) toast(LiveMemoI18n.t('wall.saved'))
   }
   if (a === 'preview' && shareURL) light(shareURL)
   if (a === 'covers') return coverSheet()
@@ -1064,23 +1056,23 @@ async function prepareShare() {
     el.src = shareURL
     if (layout === 'wall') mountWall(el, result, style)
     else
-      $('#sizeHint').textContent = (view.format ? '导出 ' : '') + width + ' × ' + height + ' · 轻点放大'
+      $('#sizeHint').textContent = (view.format ? LiveMemoI18n.t('share.exportPrefix') : '') + width + ' × ' + height + ' · ' + LiveMemoI18n.t('share.tapToEnlarge')
     if (returnZoom !== undefined && !modal.open) zoomWall(returnZoom)
     if (view.format) return
     $('#download').href = shareURL
-    $('#download').textContent = '直接下载 JPG'
+    $('#download').textContent = LiveMemoI18n.t('wall.download')
     $('[data-a="export"]').disabled = false
   } catch (e) {
     if (!el.isConnected || token !== shareToken) return
     if (e.message === 'poster unavailable' && shareList().length === 1) {
-      toast('海报读取失败，可以换图重试')
+      toast(LiveMemoI18n.t('wall.failed'))
       delete view.format
       view.layout = 'type'
       render()
       return
     }
-    $('#sizeHint').textContent = '请减少场次后重试'
-    toast('图片生成失败，请减少场次或更换模板')
+    $('#sizeHint').textContent = LiveMemoI18n.t('wall.fewer')
+    toast(LiveMemoI18n.t('wall.render'))
     console.error(e)
   }
 }

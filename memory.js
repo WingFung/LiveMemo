@@ -42,11 +42,11 @@ function playlistData(s) {
   return { url, text: old ? '' : s.setlist || '' }
 }
 function playlistLink(url) {
-  return `<a class="row playlist" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${ic('Music2', 19)}<span class="grow">打开现场歌单</span><small>${esc(musicPlatform(url))}</small>${ic('ChevronRight', 16)}</a>`
+  return `<a class="row playlist" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${ic('Music2', 19)}<span class="grow">${LiveMemoI18n.t("memory.openPlaylist")}</span><small>${esc(musicPlatform(url))}</small>${ic('ChevronRight', 16)}</a>`
 }
 function oldSongs(text) {
   return text
-    ? `<details><summary>旧版歌单文字</summary><p class="lines">${esc(text)}</p></details>`
+    ? `<details><summary>${LiveMemoI18n.t("memory.oldSongs")}</summary><p class="lines">${esc(text)}</p></details>`
     : ''
 }
 function memorySummary(s) {
@@ -56,13 +56,13 @@ function memorySummary(s) {
     return btn(
       action,
       ic('NotebookPen', 21) +
-        '<span class="grow"><b>记录现场回忆</b><small>座位、评分、感想、歌单与照片</small></span>' +
+        '<span class="grow"><b>' + LiveMemoI18n.t('memory.start') + '</b><small>' + LiveMemoI18n.t('memory.startHint') + '</small></span>' +
         ic('ChevronRight', 17),
       'memory-start',
     )
   return `<section class="memory-summary">
-    <div class="between section"><h2>现场回忆</h2>${btn(action, ic('Pencil', 15) + ' 编辑回忆', 'edit-memory')}</div>
-    ${s.seat || s.rating ? `<p class="between"><span>${s.seat ? '座位 · ' + esc(s.seat) : ''}</span><span class="red">${'★'.repeat(s.rating || 0)}</span></p>` : ''}
+    <div class="between section"><h2>${LiveMemoI18n.t("memory.title")}</h2>${btn(action, ic('Pencil', 15) + ' ' + LiveMemoI18n.t('memory.edit'), 'edit-memory')}</div>
+    ${s.seat || s.rating ? `<p class="between"><span>${s.seat ? LiveMemoI18n.t('memory.seat') + ' · ' + esc(s.seat) : ''}</span><span class="red">${'★'.repeat(s.rating || 0)}</span></p>` : ''}
     ${s.note ? '<p class="lines">' + esc(s.note) + '</p>' : ''}
     ${s.memories?.length ? gallery(s) : ''}
     ${url ? playlistLink(url) : ''}${oldSongs(text)}
@@ -71,7 +71,7 @@ function memorySummary(s) {
 function memoryEditor(s) {
   const { url, text } = playlistData(s)
   return (
-    saveHeader('现场回忆', 'memoryEditor') +
+    saveHeader(LiveMemoI18n.t('memory.title'), 'memoryEditor', LiveMemoI18n.t('memory.saveShort')) +
     `
   <form id="memoryEditor">
     <div class="mini memory-show">${cover(s)}
@@ -79,21 +79,21 @@ function memoryEditor(s) {
       ${sub(s) ? '<small class="clip">' + esc(sub(s)) + '</small>' : ''}
       <small class="red">${yearOf(s)}.${esc(when(s))} · ${esc(s.city)}</small></div>
     </div>
-    ${field('座位', 'seat', s.seat, 'maxlength="100" placeholder="区域、排数或座位号"')}
-    <div class="rating" role="group" aria-label="评分">
-      <span>评分</span>
+    ${field(LiveMemoI18n.t('memory.seat'), 'seat', s.seat, 'maxlength="100" placeholder="' + esc(LiveMemoI18n.t('memory.seatPlaceholder')) + '"')}
+    <div class="rating" role="group" aria-label="${LiveMemoI18n.t('memory.rating')}">
+      <span>${LiveMemoI18n.t("memory.rating")}</span>
       <input type="hidden" name="rating" value="${s.rating || 0}">
-      ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} 星" data-stars="${n}">${ic('Star', 26)}</button>`).join('')}
+      ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${LiveMemoI18n.t('memory.star', {count: n})}" data-stars="${n}">${ic('Star', 26)}</button>`).join('')}
       <small aria-live="polite"></small>
     </div>
-    <label>感想<textarea name="note" rows="4" placeholder="最想记住的一个瞬间…">${esc(s.note)}</textarea></label>
-    <label>现场歌单<input type="url" inputmode="url" name="playlist" placeholder="粘贴歌单分享链接" autocapitalize="none" spellcheck="false" value="${esc(url?.href)}" aria-describedby="playlistHint"></label>
+    <label>${LiveMemoI18n.t("memory.note")}<textarea name="note" rows="4" placeholder="${LiveMemoI18n.t('memory.notePlaceholder')}">${esc(s.note)}</textarea></label>
+    <label>${LiveMemoI18n.t("memory.playlist")}<input type="url" inputmode="url" name="playlist" placeholder="${LiveMemoI18n.t('memory.playlistPlaceholder')}" autocapitalize="none" spellcheck="false" value="${esc(url?.href)}" aria-describedby="playlistHint"></label>
     <div id="playlistHint"></div>
     ${oldSongs(text)}
     <div id="memories">${gallery(s, true)}</div>
     <input id="photos" type="file" hidden multiple accept="image/*" style="display:none">
-    ${btn('photos', ic('ImagePlus', 18) + '添加照片或票根', 'plain')}
-    <button class="primary">保存回忆</button>
+    ${btn('photos', ic('ImagePlus', 18) + ' ' + LiveMemoI18n.t('memory.addPhotos'), 'plain')}
+    <button class="primary">${LiveMemoI18n.t("memory.save")}</button>
   </form>`
   )
 }
@@ -107,20 +107,20 @@ function setupMemory(form) {
       star.classList.toggle('lit', +star.dataset.stars <= n)
       star.setAttribute('aria-pressed', +star.dataset.stars === n)
     }
-    form.querySelector('.rating small').textContent = n ? n + ' 星' : '未评分'
+    form.querySelector('.rating small').textContent = n ? LiveMemoI18n.t('memory.star', {count: n}) : LiveMemoI18n.t('memory.unrated')
   }
   for (const star of stars)
     star.onclick = () => rate(rating.value === star.dataset.stars ? 0 : +star.dataset.stars)
   rate(+rating.value)
   function preview() {
     const url = playlistURL(playlist.value)
-    const error = playlist.value && !url ? '请填写以 https:// 或 http:// 开头的完整网址' : ''
+    const error = playlist.value && !url ? LiveMemoI18n.t('memory.invalidUrl') : ''
     playlist.setCustomValidity(error)
     $('#playlistHint').innerHTML = url
       ? playlistLink(url)
       : error
         ? '<span class="link-error">' + error + '</span>'
-        : '从音乐平台复制歌单链接，保存后可从演出详情打开。'
+        : LiveMemoI18n.t('memory.playlistHint')
   }
   playlist.addEventListener('paste', (e) => {
     const text = e.clipboardData?.getData('text/plain')
@@ -139,7 +139,7 @@ async function saveMemory(form) {
   if (!current || current.id !== form.record.id) return
   const v = Object.fromEntries(new FormData(form))
   const url = playlistURL(v.playlist)
-  if (v.playlist && !url) return toast('请检查歌单链接')
+  if (v.playlist && !url) return toast(LiveMemoI18n.t('memory.checkPlaylist'))
   const saved = {
     ...current,
     seat: v.seat.trim(),
@@ -151,7 +151,7 @@ async function saveMemory(form) {
   }
   db.items[db.items.indexOf(current)] = saved
   if (await save('现场回忆 · ' + current.artist)) {
-    toast('已保存现场回忆', true)
+    toast(LiveMemoI18n.t('memory.saved'), true)
     back()
   }
 }

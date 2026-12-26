@@ -16,7 +16,7 @@ const byDate = (a, b) =>
   ['', '日场', '夜场'].indexOf(a.slot) - ['', '日场', '夜场'].indexOf(b.slot)
 function separate(s) {
   const ds = dates(s)
-  if (ds.length > 366 || !ds.length) throw Error('请检查日期范围')
+  if (ds.length > 366 || !ds.length) throw Error(LiveMemoI18n.t('app.dates'))
   return ds.map((start, i) => ({
     ...s,
     id: i ? s.id + '_' + i : s.id,
@@ -127,8 +127,8 @@ async function start() {
   } catch (error) {
     console.error(error)
     app.innerHTML =
-      '<main><h1>暂时无法打开收藏</h1><p class="notice">请检查存储空间和浏览器的网站数据权限。原有数据没有被重置。</p>' +
-      btn('reload', '重新打开', 'dark') +
+      '<main><h1>' + LiveMemoI18n.t('app.error') + '</h1><p class="notice">' + LiveMemoI18n.t('app.storage') + '</p>' +
+      btn('reload', LiveMemoI18n.t('app.retry'), 'dark') +
       '</main>'
   }
 }
@@ -155,7 +155,7 @@ async function persist(next) {
     }
     tx.oncomplete = resolve
     tx.onabort = () =>
-      reject(Error(stale ? '另一窗口已修改收藏，请刷新后再试' : '未保存，请检查设备剩余空间后再试'))
+      reject(Error(stale ? LiveMemoI18n.t('app.stale') : LiveMemoI18n.t('app.full')))
   })
   ledger = record
   savedIDs = ids

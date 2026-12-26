@@ -79,22 +79,17 @@ function attachSuggestions(form, items) {
       fields.venue.value = option.name
       autoCity = autoCity || !city.value.trim() || cityOf(city.value) !== option.city
       city.value = option.city
-      hint.textContent = autoCity ? '已按场馆填入' : ''
+      hint.textContent = autoCity ? LiveMemoI18n.t('suggest.auto') : ''
     }
     if (!autoCity && city.value.trim() && cityOf(city.value) !== option.city) {
       sheet(
-        '同时更改城市？',
+        LiveMemoI18n.t('suggest.change'),
         '<p class="notice">' +
-          esc(option.name) +
-          ' 位于' +
-          esc(option.city) +
-          '，当前填写的是' +
-          esc(city.value.trim()) +
-          '。</p>' +
-          '<button type="button" class="primary" id="useVenue">选择场馆并改为' +
-          esc(option.city) +
+          esc(LiveMemoI18n.t('suggest.place', { venue: option.name, city: option.city, current: city.value.trim() })) +
+          '</p><button type="button" class="primary" id="useVenue">' +
+          esc(LiveMemoI18n.t('suggest.use', { city: option.city })) +
           '</button>' +
-          btn('close', '返回修改', 'plain'),
+          btn('close', LiveMemoI18n.t('suggest.back'), 'plain'),
       )
       modal.querySelector('#useVenue').onclick = () => {
         modal.close()
@@ -111,7 +106,7 @@ function attachSuggestions(form, items) {
     list.hidden = true
     list.id = 'options-' + name
     list.setAttribute('role', 'listbox')
-    list.setAttribute('aria-label', { artist: '艺人', city: '城市', venue: '场馆' }[kind] + '候选')
+    list.setAttribute('aria-label', LiveMemoI18n.t('suggest.' + kind))
     const label = input.closest('label')
     const wrap = document.createElement('div')
     wrap.className = 'completion'

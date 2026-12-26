@@ -1,4 +1,5 @@
 'use strict'
+document.querySelector('#opening').textContent = LiveMemoI18n.t('app.open')
 const $ = (s) => document.querySelector(s),
   app = $('#app'),
   modal = $('#modal')
@@ -31,8 +32,8 @@ const row = (a, k, t, sub = '') =>
 const head = (t) =>
   `<header><h1>${t}</h1><button class="yearpick" data-a="years"><i>${db.year}</i>${ic('ChevronDown', 16)}</button></header>`
 const topbar = (t, right = '', sticky = false) =>
-  `<header class="top${sticky ? ' save-head' : ''}">${icon('back', 'ChevronLeft', '返回')}<b>${t}</b><div>${right}</div></header>`
-function saveHeader(title, form, label = '保存') {
+  `<header class="top${sticky ? ' save-head' : ''}">${icon('back', 'ChevronLeft', LiveMemoI18n.t('common.back'))}<b>${t}</b><div>${right}</div></header>`
+function saveHeader(title, form, label = LiveMemoI18n.t('common.save')) {
   return topbar(title, `<button type="submit" form="${form}" class="save-top">${label}</button>`, true)
 }
 let toastTimer
@@ -51,10 +52,14 @@ function dates(s) {
     out.push(new Date(d).toISOString().slice(0, 10))
   return out
 }
+// Only built-in session labels are translated. Custom slots remain verbatim.
+const slotLabel = (slot) => slot === '日场' ? LiveMemoI18n.t('slot.day') :
+  slot === '夜场' ? LiveMemoI18n.t('slot.night') : slot
+const profileName = (state = db) => state.name === '我' ? LiveMemoI18n.t('me.avatar') : state.name
 const when = (s) =>
   md(s.start) +
   (s.end === s.start ? '' : '–' + (month(s.end) === month(s.start) ? s.end.slice(-2) : md(s.end))) +
-  (s.slot ? '（' + s.slot + '）' : '')
+  (s.slot ? '（' + slotLabel(s.slot) + '）' : '')
 const days = (list) => [...new Set(list.flatMap(dates))].sort()
 const people = (s) => s.picks || [s.artist],
   unique = (a) => [...new Set(a)],
@@ -98,16 +103,16 @@ function mini(
   )
 }
 const list = (arr, act) =>
-  arr.map((s) => mini(s, act ? act + ':' + s.id : undefined)).join('') || '<p class="empty">暂无演出</p>'
+  arr.map((s) => mini(s, act ? act + ':' + s.id : undefined)).join('') || '<p class="empty">' + LiveMemoI18n.t('common.emptyShows') + '</p>'
 function nav(tab) {
   return (
     '<nav><div>' +
     [
-      ['home', 'Tickets', '现场'],
-      ['calendar', 'CalendarDays', '日历'],
-      ['add', 'Plus', '添加演出'],
-      ['recap', 'ChartNoAxesColumn', '回顾'],
-      ['me', 'UserRound', '我的'],
+      ['home', 'Tickets', LiveMemoI18n.t("nav.home")],
+      ['calendar', 'CalendarDays', LiveMemoI18n.t("nav.calendar")],
+      ['add', 'Plus', LiveMemoI18n.t("nav.add")],
+      ['recap', 'ChartNoAxesColumn', LiveMemoI18n.t("nav.recap")],
+      ['me', 'UserRound', LiveMemoI18n.t("nav.me")],
     ]
       .map(([a, k, t]) =>
         btn(
@@ -130,7 +135,7 @@ let view = { page: 'home' },
   shareURL = '',
   shareToken = 0
 history.scrollRestoration = 'manual'
-history.replaceState(view, '')
+// start() sets the initial history entry once the collection year is known.
 function go(page, props = {}, replace = false) {
   modal.close()
   if (!replace) history.replaceState({ ...view, year: view.year || db.year, y: scrollY }, '')
@@ -169,21 +174,22 @@ function applyTheme() {
 function themeSheet() {
   const current = currentTheme()
   sheet(
-    '主题色',
+    LiveMemoI18n.t('theme.title'),
     `<div class="theme-grid">${Object.entries(themes)
       .map(([key, [name, hue, , on]]) =>
         btn(
           'theme:' + key,
-          `<i style="background:${hue};color:${on}">${key === current ? ic('Check', 21) : ''}</i>${name}`,
+          `<i style="background:${hue};color:${on}">${key === current ? ic('Check', 21) : ''}</i>${LiveMemoI18n.t('theme.' + key)}`,
           '',
           `aria-pressed="${key === current}"`,
         ),
       )
       .join('')}</div>
-    <p class="notice">默认使用青松。主题色仅用于应用界面，分享图配色由各模板的风格决定。</p>`,
+    <p class="notice">${LiveMemoI18n.t('theme.notice')}</p>`,
   )
 }
 function render() {
+  document.title = 'LiveMemo · ' + LiveMemoI18n.t('app.title')
   applyTheme()
   if (view.year) db.year = view.year
   if (view.page !== 'restorePage' && incoming && !working) discardIncoming()
@@ -219,15 +225,23 @@ function render() {
     verify,
     share,
     labels,
-    copy: () => topbar('复制已有记录') + list(db.items, 'clone'),
-    collection: () => topbar(esc(view.title)) + list(collection(view)),
+    copy: () => topbar(LiveMemoI18n.t('add.copy')) + list(db.items, 'clone'),
+    collection: () => topbar(view.next ? LiveMemoI18n.t('me.upcoming') : view.todo ? LiveMemoI18n.t('me.review') : esc(view.title)) + list(collection(view)),
   }[p]()
   app.innerHTML =
     `<main class="${p === 'home' ? 'wide' : p === 'detail' ? 'detail' : ''}">${body}</main>` +
     (full ? nav(p) : '')
   if (p === 'memory' || p === 'edit') toast('')
   if (p === 'memory') setupMemory($('#memoryEditor'))
-  if (p === 'edit') attachSuggestions($('#editor'), db.items)
+  if (p === 'edit') {
+    attachSuggestions($('#editor'), db.items);
+    $('#editor').querySelectorAll('.date-control input').forEach((input) => {
+      const sync = () => { input.parentElement.dataset.empty = input.value ? 'false' : 'true'; };
+      input.addEventListener('input', sync);
+      input.addEventListener('change', sync);
+      sync();
+    });
+  }
   window.scrollTo(0, view.y || 0)
   if (p === 'share' && shareList().length) prepareShare()
   else {
@@ -242,13 +256,13 @@ function render() {
 }
 function sheet(t, html) {
   modal.className = ''
-  modal.innerHTML = `<header><h2 style="margin:0">${t}</h2>${icon('close', 'X', '关闭')}</header>` + html
+  modal.innerHTML = `<header><h2 style="margin:0">${t}</h2>${icon('close', 'X', LiveMemoI18n.t('common.close'))}</header>` + html
   modal.showModal()
 }
 function editSignature() {
   sheet(
-    '修改用户名',
-    `<form id="signature"><input aria-label="用户名" required maxlength="18" enterkeyhint="done" value="${esc(db.name)}"><p class="notice">新分享图将使用此署名，已导出的图片不变。</p><button class="primary">保存用户名</button></form>`,
+    LiveMemoI18n.t('history.reason.username'),
+    `<form id="signature"><input aria-label="${LiveMemoI18n.t('profile.name')}" required maxlength="18" enterkeyhint="done" value="${esc(profileName())}"><p class="notice">${LiveMemoI18n.t('profile.hint')}</p><button class="primary">${LiveMemoI18n.t('profile.save')}</button></form>`,
   )
   modal.classList.add('signature-dialog')
   const form = $('#signature')
@@ -277,7 +291,7 @@ function editSignature() {
 }
 function light(url) {
   modal.className = 'light'
-  modal.innerHTML = icon('close', 'X', '关闭') + `<img src="${url}" alt="放大查看">`
+  modal.innerHTML = icon('close', 'X', LiveMemoI18n.t('common.close')) + `<img src="${url}" alt="${LiveMemoI18n.t('common.enlarge')}">`
   modal.showModal()
 }
 modal.onclick = (e) => {
@@ -302,35 +316,40 @@ function filtered(f) {
       (!f.q || match(s, f.q)),
   )
 }
+function filterLabel(k, v) {
+  const keys = { type: { '演唱会': 'type.concert', '音乐节': 'type.festival' }, status: { '已参加': 'status.attended', '已购票': 'status.ticket', '想去': 'status.wish', '未参加': 'status.missed', '已取消': 'status.cancelled', '已延期': 'status.postponed' } }
+  const key = keys[k]?.[v]
+  return key ? LiveMemoI18n.t(key) : v
+}
 function welcome() {
   return `<header><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div>
-    <button class="yearpick" data-a="years" aria-label="选择年份"><i>${db.year}</i>${ic('ChevronDown', 16)}</button></header>
+    <button class="yearpick" data-a="years" aria-label="${LiveMemoI18n.t('home.selectYear')}"><i>${db.year}</i>${ic('ChevronDown', 16)}</button></header>
     <div class="welcome">
       <section class="stats">
         <small>MY LIVE TOUR　 /　 ${db.year}</small>
-        <h1>收藏你的第一场现场</h1>
-        <p>从一张海报、一份清单开始，<br>把这一年的现场做成分享图。</p>
+        <h1>${LiveMemoI18n.t('welcome.title')}</h1>
+        <p>${LiveMemoI18n.t('welcome.intro1')}<br>${LiveMemoI18n.t('welcome.intro2')}</p>
         <div aria-hidden="true" class="waves"></div>
       </section>
-      ${btn('manual', ic('Plus') + ' 添加演出', 'primary')}
-      ${row('paste', 'ClipboardPaste', '粘贴演出清单', '批量导入')}
-      ${row('read', 'ArchiveRestore', '从备份恢复', 'ZIP')}
-      <p class="notice">记录和图片只保存在当前浏览器中。安装到主屏幕后，请在打开的应用里导入数据，并定期导出备份。</p>
+      ${btn('manual', ic('Plus') + ' ' + LiveMemoI18n.t('welcome.add'), 'primary')}
+      ${row('paste', 'ClipboardPaste', LiveMemoI18n.t('welcome.paste'), LiveMemoI18n.t('welcome.bulk'))}
+      ${row('read', 'ArchiveRestore', LiveMemoI18n.t('welcome.restore'), 'ZIP')}
+      <p class="notice">${LiveMemoI18n.t('welcome.notice')}</p>
     </div>`
 }
 function home() {
   if (!db.items.length && !db.trash.length && !Object.keys(db.recaps).length) return welcome()
   let arr = filtered(filters),
     dense = db.dense,
-    tags = Object.values(filters).filter(Boolean)
+    tags = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => filterLabel(k, v))
   const makeShare = btn(
     'share',
-    ic('Share2', 16) + '制作分享图',
+    ic('Share2', 16) + LiveMemoI18n.t("home.share"),
     'home-share',
     arr.some(inTour) ? '' : 'disabled',
   )
-  return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', '搜索')}${icon('filter', 'SlidersHorizontal', '筛选')}</div></header>
- <div class="hero"><button data-a="years" class="yearpick" aria-label="选择年份"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small>${arr.length} 场演出 &nbsp;·&nbsp; ${unique(arr.map((s) => s.city)).length} 座城市</small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="双列海报"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="紧凑总览"')}</div></div>
+  return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', LiveMemoI18n.t("home.search"))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t("home.filter"))}</div></header>
+ <div class="hero"><button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t("home.selectYear")}"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small>${LiveMemoI18n.t(arr.length === 1 ? 'home.showOne' : 'home.showMany', {count: arr.length})} &nbsp;·&nbsp; ${LiveMemoI18n.t(unique(arr.map((s) => s.city)).length === 1 ? 'home.cityOne' : 'home.cityMany', {count: unique(arr.map((s) => s.city)).length})}</small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="' + esc(LiveMemoI18n.t('home.twoColumns')) + '"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="' + esc(LiveMemoI18n.t('home.compact')) + '"')}</div></div>
  ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
  <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
    .map((s) => {
@@ -340,30 +359,30 @@ function home() {
        cover(s) +
          (dense
            ? `<small>${md(s.start)} ${esc(s.city)}</small>`
-           : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + statusOf(s) + '</span>' : ''}`),
+           : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
        'card',
        `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
      )
    })
-   .join('')}</div>${!arr.length ? '<p class="empty">没有符合条件的现场</p>' : ''}`
+   .join('')}</div>${!arr.length ? '<p class="empty">' + LiveMemoI18n.t("home.empty") + '</p>' : ''}`
 }
 function filterSheet() {
   let groups = {
-    type: ['演出类型', ['演唱会', '音乐节']],
-    status: ['行程', statuses],
-    city: ['城市', unique(yearItems().map((s) => s.city))],
-    artist: ['艺人', unique(yearItems().flatMap(people))],
+    type: [LiveMemoI18n.t('filter.type'), ['演唱会', '音乐节']],
+    status: [LiveMemoI18n.t('filter.status'), statuses],
+    city: [LiveMemoI18n.t('filter.city'), unique(yearItems().map((s) => s.city))],
+    artist: [LiveMemoI18n.t('filter.artist'), unique(yearItems().flatMap(people))],
   }
   let y = modal.open ? modal.scrollTop : 0
   sheet(
-    '筛选现场',
+    LiveMemoI18n.t('filter.title'),
     Object.entries(groups)
       .map(
         ([k, [title, opts]]) =>
-          `<h3>${title}</h3><div class="flex wrap filters">${opts.map((v) => btn('pick:' + k + ':' + v, esc(v), 'pill ' + (pending[k] === v ? 'on' : ''))).join('')}</div>`,
+          `<h3>${title}</h3><div class="flex wrap filters">${opts.map((v) => btn('pick:' + k + ':' + v, esc(filterLabel(k, v)), 'pill ' + (pending[k] === v ? 'on' : ''))).join('')}</div>`,
       )
       .join('') +
-      `<div class="flex controls">${btn('clear', '清除', 'plain')}${btn('apply', '查看 ' + filtered(pending).length + ' 条', 'primary')}</div>`,
+      `<div class="flex controls">${btn('clear', LiveMemoI18n.t('filter.clear'), 'plain')}${btn('apply', LiveMemoI18n.t('filter.apply', { count: filtered(pending).length }), 'primary')}</div>`,
   )
   modal.scrollTop = y
 }
@@ -372,7 +391,7 @@ function showDays(s) {
   return cards(sameYear).find((c) => c.members.some((m) => m.id === s.id))?.members || [s]
 }
 function dayRange(days) {
-  return days[0].start + ' 至 ' + days.at(-1).start + '，共 ' + days.length + ' 场'
+  return LiveMemoI18n.t('group.range', { start: days[0].start, end: days.at(-1).start, count: days.length })
 }
 function detail(s) {
   const others = yearItems().filter((x) => people(x).includes(s.artist))
@@ -393,23 +412,23 @@ function detail(s) {
         '</div>'
   const d = s.start
   return (
-    topbar(s.picks ? '音乐节' : '演出详情', icon('edit:' + s.id, 'Pencil', '编辑')) +
+    topbar(s.picks ? LiveMemoI18n.t('detail.festival') : LiveMemoI18n.t('detail.title'), icon('edit:' + s.id, 'Pencil', LiveMemoI18n.t('detail.edit'))) +
     (s.art
       ? btn(
           'zoom:' + s.id,
-          `<img src="${src(s)}" alt="${esc(s.artist)}"><span>轻点查看完整海报</span>`,
+          `<img src="${src(s)}" alt="${esc(s.artist)}"><span>${LiveMemoI18n.t('detail.viewPoster')}</span>`,
           'poster',
         )
       : '') +
     `<section class="paper"><h1>${esc(s.artist)}</h1><p class="muted">${esc(s.title.startsWith(s.artist + ' ') ? s.title.slice(s.artist.length) : s.title)}</p>${daytab}
- ${btn('city:' + s.city, ic('MapPin', 19) + esc(s.city + '　·　' + (s.venue || '场馆待核对')), 'row')}
- ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${esc(when(s))}　周${'日一二三四五六'[new Date(d).getUTCDay()]}</span><b class="red small">${statusOf(s)}</b>`, 'row')}
- ${s.picks ? '<h2>想看的艺人</h2>' + s.picks.map((a) => row('artist:' + a, 'Music2', a)).join('') : others.length > 1 ? row('artist:' + s.artist, 'Tickets', '同一艺人的 ' + others.length + ' 场演出') : ''}
- ${!s.venue || s.venue.includes('核对') ? row('edit:' + s.id, 'CircleAlert', '核对场馆') : ''}
+ ${btn('city:' + s.city, ic('MapPin', 19) + esc(s.city + '　·　' + (s.venue || LiveMemoI18n.t('detail.venuePending'))), 'row')}
+ ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${esc(when(s))}　${LiveMemoI18n.t('detail.weekdays').split('|')[new Date(d).getUTCDay()]}</span><b class="red small">${esc(filterLabel('status', statusOf(s)))}</b>`, 'row')}
+ ${s.picks ? '<h2>' + LiveMemoI18n.t('detail.artistsToSee') + '</h2>' + s.picks.map((a) => row('artist:' + a, 'Music2', a)).join('') : others.length > 1 ? row('artist:' + s.artist, 'Tickets', LiveMemoI18n.t('detail.sameArtist', {count: others.length})) : ''}
+ ${!s.venue || s.venue.includes('核对') ? row('edit:' + s.id, 'CircleAlert', LiveMemoI18n.t('detail.checkVenue')) : ''}
  ${memorySummary(s)}
  ${s.url ? `<a class="row" href="${esc(s.url)}" target="_blank" rel="noreferrer">${ic('Link2', 18)}${esc(s.label)}</a>` : ''}
- ${inTour(s) ? btn('single:' + s.id, ic('Share2', 18) + '制作单场分享图', 'primary') : ''}
- ${btn('home', ic('LayoutGrid', 18) + '返回海报墙', 'dark')}</section>`
+ ${inTour(s) ? btn('single:' + s.id, ic('Share2', 18) + LiveMemoI18n.t('detail.share'), 'primary') : ''}
+ ${btn('home', ic('LayoutGrid', 18) + LiveMemoI18n.t('detail.back'), 'dark')}</section>`
   )
 }
 function gallery(s, editing = false) {
@@ -419,8 +438,8 @@ function gallery(s, editing = false) {
       .map(
         (k, i) =>
           '<div>' +
-          btn('media:' + k, '<img class="thumb" alt="照片" src="' + artSrc(k) + '">') +
-          (editing ? btn('forget:' + i, '移除', 'red small') : '') +
+          btn('media:' + k, '<img class="thumb" alt="' + LiveMemoI18n.t('photo.alt') + '" src="' + artSrc(k) + '">') +
+          (editing ? btn('forget:' + i, LiveMemoI18n.t('photo.remove'), 'red small') : '') +
           '</div>',
       )
       .join('') +
@@ -454,9 +473,9 @@ function calendar() {
       : `<span>${i}</span>`
   }
   return (
-    head('演出日历') +
-    `<section class="panel month"><div class="between"><div class="flex">${btn('months', '<h1>' + m + ' 月</h1>' + ic('ChevronDown', 15))}<small>${items.length} 场演出</small></div><div>${icon('month:' + (m === 1 ? 12 : m - 1), 'ChevronLeft', '上个月')}${icon('month:' + (m === 12 ? 1 : m + 1), 'ChevronRight', '下个月')}</div></div>
- <div class="cal">${[...'一二三四五六日'].map((c) => '<small>' + c + '</small>').join('')}${cells}</div><div class="legend"><span class="red">●</span> 已参加　<b>●</b> 其他行程</div></section><h2>本月现场</h2>${items.length ? list(items) : '<p class="notice">这个月还没有记录</p>' + btn('months', '选择其他月份', 'plain')}`
+    head(LiveMemoI18n.t('calendar.title')) +
+    `<section class="panel month"><div class="between"><div class="flex">${btn('months', '<h1>' + LiveMemoI18n.t('calendar.monthNames').split('|')[m - 1] + '</h1>' + ic('ChevronDown', 15))}<small>${LiveMemoI18n.t(items.length === 1 ? 'calendar.countOne' : 'calendar.count', {count: items.length})}</small></div><div>${icon('month:' + (m === 1 ? 12 : m - 1), 'ChevronLeft', LiveMemoI18n.t('calendar.previous'))}${icon('month:' + (m === 12 ? 1 : m + 1), 'ChevronRight', LiveMemoI18n.t('calendar.next'))}</div></div>
+ <div class="cal">${LiveMemoI18n.t('calendar.weekdays').split('|').map((c) => '<small>' + c + '</small>').join('')}${cells}</div><div class="legend"><span class="red">●</span> ${LiveMemoI18n.t('calendar.attended')}　<b>●</b> ${LiveMemoI18n.t('calendar.other')}</div></section><h2>${LiveMemoI18n.t('calendar.thisMonth')}</h2>${items.length ? list(items) : '<p class="notice">' + LiveMemoI18n.t('calendar.empty') + '</p>' + btn('months', LiveMemoI18n.t('calendar.chooseMonth'), 'plain')}`
   )
 }
 function counts(arr, artist = true) {
@@ -476,30 +495,30 @@ function recap() {
   const peaks = months.flatMap((v, i) => (v === max ? [i + 1] : []))
   const [first, most] = artists[0] || []
   const tied = artists.filter(([, n]) => n === most).length
-  const lead = tied > 1 ? tied + ' 组艺人并列' : first
+  const lead = tied > 1 ? LiveMemoI18n.t('recap.tied', {count: tied}) : first
   const metrics = [
-    [shows.length, '场演出'],
-    [cities.length, '座城市'],
-    [artists.length, '组艺人'],
+    [shows.length, LiveMemoI18n.t('recap.shows')],
+    [cities.length, LiveMemoI18n.t('recap.cities')],
+    [artists.length, LiveMemoI18n.t('recap.artists')],
   ]
   return (
-    head('年度回顾') +
+    head(LiveMemoI18n.t('recap.title')) +
     `
     <section class="stats recap-stats">
       <div class="between">
         <small>MY LIVE TOUR　/　${db.year}</small>
-        ${shows.some(inTour) ? btn('share', ic('Share2', 15) + '制作分享图', 'home-share') : ''}
+        ${shows.some(inTour) ? btn('share', ic('Share2', 15) + LiveMemoI18n.t('recap.share'), 'home-share') : ''}
       </div>
       <div class="metrics">${metrics.map(([n, label]) => `<div><strong>${n}</strong>${label}</div>`).join('')}</div>
-      ${first ? row('leader', 'Star', '场次最多　' + lead, most + ' 场') : ''}
+      ${first ? row('leader', 'Star', LiveMemoI18n.t('recap.leader', {name: lead}), LiveMemoI18n.t(most === 1 ? 'recap.showCountOne' : 'recap.showCount', {count: most})) : ''}
     </section>` +
     (shows.length
       ? `
-    <div class="between section"><h2>每月演出</h2>${btn('calendar', '查看日历 ' + ic('ChevronRight', 15), 'small')}</div>
-    <div class="chart">${months.map((v, i) => btn('calendar:' + (i + 1), `<b>${v || ''}</b><span style="height:${Math.max(2, (96 * v) / max)}px;${v ? '' : 'background:#e4e3e0'}"></span><small>${i + 1}</small>`, v === max ? 'peak' : '', `aria-label="${i + 1} 月，${v} 场演出"`)).join('')}</div>
-    ${peaks.length === 1 ? `<p class="notice">${peaks[0]} 月的演出最密集，共有 ${max} 场。</p>` : ''}
+    <div class="between section"><h2>${LiveMemoI18n.t('recap.monthly')}</h2>${btn('calendar', LiveMemoI18n.t('recap.viewCalendar') + ic('ChevronRight', 15), 'small')}</div>
+    <div class="chart">${months.map((v, i) => btn('calendar:' + (i + 1), `<b>${v || ''}</b><span style="height:${Math.max(2, (96 * v) / max)}px;${v ? '' : 'background:#e4e3e0'}"></span><small>${i + 1}</small>`, v === max ? 'peak' : '', `aria-label="${LiveMemoI18n.t(v === 1 ? 'recap.monthCountOne' : 'recap.monthCount', {month: LiveMemoI18n.t('calendar.monthNames').split('|')[i], count: v})}"`)).join('')}</div>
+    ${peaks.length === 1 ? `<p class="notice">${LiveMemoI18n.t(max === 1 ? 'recap.peakOne' : 'recap.peak', {month: LiveMemoI18n.t('calendar.monthNames').split('|')[peaks[0] - 1], count: max})}</p>` : ''}
     <section id="ranking">${ranking(artists, cities)}</section>`
-      : `<p class="notice center">${db.year} 年还没有演出记录。</p>${btn('add', '添加演出', 'plain')}`)
+      : `<p class="notice center">${LiveMemoI18n.t('recap.empty', {year: db.year})}</p>${btn('add', LiveMemoI18n.t('welcome.add'), 'plain')}`)
   )
 }
 
@@ -524,7 +543,7 @@ function ranking(artists, cities) {
       const open = view.openRanks?.includes(name) || false
       const content = `<span class="rank-position${place === 1 ? ' leading' : ''}">${pad(place)}</span>
       <span class="grow">${esc(name)}<span class="barline"><span style="width:${(100 * n) / pairs[0][1]}%"></span></span></span>
-      <b>${n} 场</b>${ic('ChevronDown', 16)}`
+      <b>${LiveMemoI18n.t(n === 1 ? 'recap.showCountOne' : 'recap.showCount', {count: n})}</b>${ic('ChevronDown', 16)}`
       return (
         btn(
           'rankEntry:' + name,
@@ -537,18 +556,18 @@ function ranking(artists, cities) {
     })
     .join('')
   return `<div class="between section">
-      <h2>年度排行</h2>
-      <div class="switch" role="group" aria-label="排行方式">${segment('artist', '艺人')}${segment('city', '城市')}</div>
+      <h2>${LiveMemoI18n.t('rank.title')}</h2>
+      <div class="switch" role="group" aria-label="${LiveMemoI18n.t('rank.mode')}">${segment('artist', LiveMemoI18n.t('rank.artist'))}${segment('city', LiveMemoI18n.t('rank.city'))}</div>
     </div>
-    <div id="rankRows">${rows || '<p class="notice">还没有记录艺人，可在音乐节详情里补充。</p>'}</div>
-    ${pairs.length > rankLimit ? btn('rankAll', (view.rankAll ? '收起' : '展开全部 ' + pairs.length + (city ? ' 座城市' : ' 组艺人')) + ic('ChevronDown', 16), 'rank-more', `aria-expanded="${!!view.rankAll}" aria-controls="rankRows"`) : ''}`
+    <div id="rankRows">${rows || '<p class="notice">' + LiveMemoI18n.t('rank.empty') + '</p>'}</div>
+    ${pairs.length > rankLimit ? btn('rankAll', (view.rankAll ? LiveMemoI18n.t('rank.collapse') : LiveMemoI18n.t(city ? 'rank.expandCities' : 'rank.expandArtists', {count: pairs.length})) + ic('ChevronDown', 16), 'rank-more', `aria-expanded="${!!view.rankAll}" aria-controls="rankRows"`) : ''}`
 }
 
 function rankShows(name) {
   const city = view.rankBy === 'city'
   return collection(city ? { city: name } : { artist: name })
     .map((s) =>
-      mini(s, 'detail:' + s.id, [when(s), city ? '' : s.city, statusOf(s)].filter(Boolean).join(' · ')),
+      mini(s, 'detail:' + s.id, [when(s), city ? '' : s.city, filterLabel('status', statusOf(s))].filter(Boolean).join(' · ')),
     )
     .join('')
 }
@@ -584,19 +603,21 @@ function updateRanking(action, value) {
   if (action === 'leader' || (action === 'rankAll' && !view.rankAll))
     section.scrollIntoView({ block: 'start' })
 }
+function meCount(key, count) { return LiveMemoI18n.t(count === 1 ? key + 'One' : key, { count }) }
 function me() {
+  const displayName = profileName()
   const count = yearItems().length
   return (
-    head('我的') +
-    `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
- ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
- <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.12')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+    head(LiveMemoI18n.t('me.title')) +
+    `<button type="button" data-a="name" class="flex profile" aria-label="${esc(LiveMemoI18n.t('me.editName', { name: displayName }))}"><span class="avatar">${esc([...displayName][0] || LiveMemoI18n.t('me.avatar'))}</span><span class="grow"><strong>${esc(displayName)}</strong><small>${db.year}　 /　 ${meCount('me.showsCount', count)}</small></span>${ic('Pencil', 19)}</button>
+ ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', cards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', collection({ todo: true }).length))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
+ <h2>${LiveMemoI18n.t('me.data')}</h2>${row('backup', 'FileArchive', LiveMemoI18n.t('me.backup'))}${row('storage', 'HardDrive', LiveMemoI18n.t('me.storage'), offlineText())}${row('timeline', 'History', LiveMemoI18n.t('me.history'), meCount('me.recordCount', ledger.history.length))}${row('trash', 'Trash2', LiveMemoI18n.t('me.trash'), meCount('me.showCount', db.trash.length))}
+ <h2>${LiveMemoI18n.t('me.app')}</h2><label class="locale-setting"><span>${LiveMemoI18n.t('settings.language')}</span><select id="localeSelect">${Object.entries(LiveMemoI18n.languages).map(([code, name]) => `<option lang="${code}" value="${code}"${code === LiveMemoI18n.getLocale() ? ' selected' : ''}>${name}</option>`).join('')}</select></label>${row('themes', 'Palette', LiveMemoI18n.t('me.theme'), LiveMemoI18n.t('theme.' + currentTheme()))}${row('install', 'Smartphone', LiveMemoI18n.t('me.install'), 'LiveMemo ' + CACHE_ID.replace('lm-offline-', ''))}<p class="notice">${LiveMemoI18n.t('me.notice')}</p>`
   )
 }
 function manage() {
   return (
-    topbar('所有年份') +
+    topbar(LiveMemoI18n.t('me.allYears')) +
     unique(db.items.map(yearOf))
       .reverse()
       .map((y) => '<h2>' + y + '</h2>' + list(db.items.filter((s) => yearOf(s) === y)))
@@ -605,7 +626,7 @@ function manage() {
 }
 function album() {
   return (
-    topbar('年度回顾') +
+    topbar(LiveMemoI18n.t('recap.title')) +
     (Object.entries(db.recaps)
       .reverse()
       .map(
@@ -613,20 +634,20 @@ function album() {
           '<h2>' +
           y +
           '</h2>' +
-          btn('media:' + k, '<img alt="年度分享图" src="' + artSrc(k) + '">', 'shareimg') +
-          btn('saveyear:' + y, '保存到设备', 'plain'),
+          btn('media:' + k, '<img alt="' + LiveMemoI18n.t('album.image') + '" src="' + artSrc(k) + '">', 'shareimg') +
+          btn('saveyear:' + y, LiveMemoI18n.t('backup.saveDevice'), 'plain'),
       )
-      .join('') || '<p class="notice">在「回顾」中制作分享图后，选择「存入年度回顾」。</p>')
+      .join('') || '<p class="notice">' + LiveMemoI18n.t('album.empty') + '</p>')
   )
 }
 function add() {
   return (
-    topbar('添加演出') +
-    `<h1 class="section">怎样记录这次现场？</h1><p class="notice">已有演出清单？可以一次粘贴多行。</p>` +
+    topbar(LiveMemoI18n.t('add.title')) +
+    `<h1 class="section">${LiveMemoI18n.t('add.question')}</h1><p class="notice">${LiveMemoI18n.t('add.hint')}</p>` +
     [
-      ['paste', 'ClipboardPaste', '粘贴文字', '识别艺人、演出名、地点和日期'],
-      ['manual', 'Pencil', '手动填写', '从一场演出开始'],
-      ['copy', 'Copy', '复制已有记录', '同一巡演，换个城市或日期'],
+      ['paste', 'ClipboardPaste', LiveMemoI18n.t('add.paste'), LiveMemoI18n.t('add.pasteHint')],
+      ['manual', 'Pencil', LiveMemoI18n.t('add.manual'), LiveMemoI18n.t('add.manualHint')],
+      ['copy', 'Copy', LiveMemoI18n.t('add.copy'), LiveMemoI18n.t('add.copyHint')],
     ]
       .map(([a, k, t, d]) =>
         btn(
@@ -636,14 +657,16 @@ function add() {
         ),
       )
       .join('') +
-    '<p class="notice">当前年份为 ' +
-    db.year +
-    ' 年。导入时会检查重复场次。</p>'
+    '<p class="notice">' + LiveMemoI18n.t('add.year', { year: db.year }) + '</p>'
   )
 }
 
-const field = (label, k, v = '', attr = '') =>
-  `<label>${label}<input name="${k}" value="${esc(v)}" ${attr}></label>`
+const field = (label, k, v = '', attr = '') => {
+  const isDate = attr.includes('type="date"');
+  const input = `<input name="${k}" value="${esc(v)}" ${attr}${isDate ? ` lang="${esc(LiveMemoI18n.getLocale())}"` : ''}>`;
+  const control = isDate ? `<span class="date-control" data-empty="${v ? 'false' : 'true'}" data-placeholder="${esc(LiveMemoI18n.t('date.placeholder'))}">${input}</span>` : input;
+  return `<label>${label}${control}</label>`;
+}
 const blank = () => ({
   id: 'n' + uid(),
   artist: '',
@@ -658,33 +681,43 @@ const blank = () => ({
   picks: null,
   tint: '#28334c',
 })
+// Keep native constraints and focus behavior, but localize their messages.
+document.addEventListener('invalid', (event) => {
+  const input = event.target
+  if (input.form?.id !== 'editor' || typeof input.setCustomValidity !== 'function') return
+  input.setCustomValidity(LiveMemoI18n.t(input.validity.valueMissing ? 'validation.required' : 'validation.invalid'))
+}, true)
+for (const type of ['input', 'change']) document.addEventListener(type, (event) => {
+  const input = event.target
+  if (input.form?.id === 'editor' && input.validity?.customError) input.setCustomValidity('')
+}, true)
 function edit() {
   let s = draft,
     exists = find(s.id),
     festival = !!s.picks
   const source = view.index != null ? review[view.index] : null
   const locationFields =
-    field('城市', 'city', s.city, 'required maxlength="40" placeholder="输入城市，或先选下方场馆"') +
-    field('场馆', 'venue', s.venue, 'placeholder="选择场馆可自动填入城市"')
+    field(LiveMemoI18n.t('edit.city'), 'city', s.city, 'required maxlength="40" placeholder="' + esc(LiveMemoI18n.t('edit.cityHint')) + '"') +
+    field(LiveMemoI18n.t('edit.venue'), 'venue', s.venue, 'placeholder="' + esc(LiveMemoI18n.t('edit.venueHint')) + '"')
   let attr = 'type="date" min="1900-01-01" max="2199-12-31"'
   return (
     saveHeader(
-      source ? '核对记录' : exists ? '编辑演出' : '添加演出',
+      source ? LiveMemoI18n.t('edit.review') : exists ? LiveMemoI18n.t('edit.edit') : LiveMemoI18n.t('edit.add'),
       'editor',
-      source ? '确认' : '保存',
+      source ? LiveMemoI18n.t('edit.confirm') : LiveMemoI18n.t('edit.save'),
     ) +
     `<form id="editor">
- ${source ? `<div class="review-source"><b>${esc(source.issues?.join(' · ') || '原文')}</b>${esc(source.line)}</div>${locationFields}<details><summary>海报与取景</summary>` : ''}
- <div class="flex"><div id="current" style="width:116px">${cover(s)}</div><div class="grow">${btn('photo', ic('ImagePlus', 18) + ' 更换海报', 'pill')}<input hidden style="display:none" type="file" accept="image/*" id="upload"><p class="notice" id="photoInfo">双指缩放、拖动调整卡片</p></div></div>
- <div id="cropTools">${cropTools()}</div>${source ? '</details>' : ''}<label>类型<select name="type"><option>演唱会</option><option ${festival ? 'selected' : ''}>音乐节</option></select></label>
- <label><span id="who">${festival ? '音乐节名称' : '艺人'}</span><input required name="artist" placeholder="${festival ? '输入音乐节名称' : '输入艺名或别名'}" maxlength="100" value="${esc(s.artist)}"></label>
- <div id="concert" ${festival ? 'hidden' : ''}>${field('演出名称', 'title', s.title, 'maxlength="200"')}${field('卡片短标题', 'short', s.short, 'maxlength="70"')}</div>
- <div id="festival" ${festival ? '' : 'hidden'}>${field('想看的艺人，用顿号分隔', 'picks', s.picks?.join('、'))}</div>
- <div class="pair">${field('开始日期', 'start', s.start, attr + ' required')}${exists ? '' : field('连演至（选填）', 'end', s.end, attr)}</div>
- <div class="pair show-status"><label>状态<select name="status">${statuses.map((t) => `<option ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>场次<input name="slot" value="${esc(s.slot || '')}" placeholder="不区分"></label>
+ ${source ? `<div class="review-source"><b>${esc(source.issues?.map(key => LiveMemoI18n.t(key)).join(' · ') || LiveMemoI18n.t('edit.original'))}</b>${esc(source.line)}</div>${locationFields}<details><summary>${LiveMemoI18n.t('edit.poster')}</summary>` : ''}
+ <div class="flex"><div id="current" style="width:116px">${cover(s)}</div><div class="grow">${btn('photo', ic('ImagePlus', 18) + ' ' + LiveMemoI18n.t('edit.changePoster'), 'pill')}<input hidden style="display:none" type="file" accept="image/*" id="upload"><p class="notice" id="photoInfo">${LiveMemoI18n.t('edit.cropHint')}</p></div></div>
+ <div id="cropTools">${cropTools()}</div>${source ? '</details>' : ''}<label>${LiveMemoI18n.t('edit.type')}<select name="type"><option value="演唱会">${LiveMemoI18n.t('type.concert')}</option><option value="音乐节" ${festival ? 'selected' : ''}>${LiveMemoI18n.t('type.festival')}</option></select></label>
+ <label><span id="who">${festival ? LiveMemoI18n.t('edit.festivalName') : LiveMemoI18n.t('edit.artist')}</span><input required name="artist" placeholder="${festival ? LiveMemoI18n.t('edit.festivalHint') : LiveMemoI18n.t('edit.artistHint')}" maxlength="100" value="${esc(s.artist)}"></label>
+ <div id="concert" ${festival ? 'hidden' : ''}>${field(LiveMemoI18n.t('edit.title'), 'title', s.title, 'maxlength="200"')}${field(LiveMemoI18n.t('edit.short'), 'short', s.short, 'maxlength="70"')}</div>
+ <div id="festival" ${festival ? '' : 'hidden'}>${field(LiveMemoI18n.t('edit.picks'), 'picks', s.picks?.join('、'))}</div>
+ <div class="pair">${field(LiveMemoI18n.t('edit.start'), 'start', s.start, attr + ' required')}${exists ? '' : field(LiveMemoI18n.t('edit.end'), 'end', s.end, attr)}</div>
+ <div class="pair show-status"><label>${LiveMemoI18n.t('edit.status')}<select name="status">${statuses.map((t) => `<option value="${esc(t)}" ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${esc(filterLabel('status', t))}</option>`).join('')}</select></label><label>${LiveMemoI18n.t('edit.slot')}<input name="slot" value="${esc(slotLabel(s.slot) || '')}" placeholder="${LiveMemoI18n.t('edit.slotHint')}"></label>
  </div>
  ${source ? '' : locationFields}
- <button class="primary">${view.index != null ? '确认记录' : '保存演出'}</button></form>${exists ? btn('delete', '删除这条记录', 'plain red') : ''}`
+ <button class="primary">${view.index != null ? LiveMemoI18n.t('edit.confirmRecord') : LiveMemoI18n.t('edit.saveShow')}</button></form>${exists ? btn('delete', LiveMemoI18n.t('edit.delete'), 'plain red') : ''}`
   )
 }
 function duplicate(s, arr = db.items) {
@@ -713,18 +746,18 @@ async function saveEdit(f, scope = '') {
     short: fest ? '' : v.short.trim(),
     start: v.start,
     end: v.end || v.start,
-    slot: v.slot.trim(),
+    slot: v.slot.trim() === slotLabel(draft.slot) ? draft.slot : v.slot.trim(),
     picks: fest
       ? unique(lineupTokens(v.picks).map(({ query }) => query).filter(Boolean))
       : null,
     status: v.status,
   }
-  if (!s.artist || !s.city) return toast('请填写名称和城市')
+  if (!s.artist || !s.city) return toast(LiveMemoI18n.t('edit.required'))
   if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
-    return toast('请检查日期，连续演出最多 366 天')
+    return toast(LiveMemoI18n.t('edit.dateLimit'))
   let parts = separate(s)
   if (!scope && parts.length > 7)
-    return confirmBox('确认添加演出', '将添加 ' + parts.length + ' 场演出，确定继续吗？', 'confirmAddMany')
+    return confirmBox(LiveMemoI18n.t('edit.confirmAdd'), LiveMemoI18n.t('edit.confirmMany', {count: parts.length}), 'confirmAddMany')
   if (view.index != null) {
     const { line, skip } = review[view.index]
     review.splice(view.index, 1, ...parts.map((s) => ({ s, line, skip })))
@@ -738,10 +771,10 @@ async function saveEdit(f, scope = '') {
     const changed = keys.filter((key) => JSON.stringify(s[key]) !== JSON.stringify(existing[key]))
     if (siblings.length > 1 && changed.length && !!s.picks === !!existing.picks) {
       if (!scope)
-        return sheet('保存连演修改',
-          '<p class="notice">' + esc(dayRange(siblings)) + '。整组只同步改过的演出信息和海报，日期、场次、状态和想看的艺人仅改当天。</p>' +
-          btn('saveDay', '只修改 ' + esc(existing.start), 'plain') +
-          btn('saveGroup', '同步到整组', 'primary') + btn('close', '取消', 'plain'))
+        return sheet(LiveMemoI18n.t('group.save'),
+          '<p class="notice">' + esc(dayRange(siblings)) + '<br>' + LiveMemoI18n.t('group.hint') + '</p>' +
+          btn('saveDay', LiveMemoI18n.t('group.day', { date: esc(existing.start) }), 'plain') +
+          btn('saveGroup', LiveMemoI18n.t('group.all'), 'primary') + btn('close', LiveMemoI18n.t('common.cancel'), 'plain'))
       if (scope === 'saveGroup') {
         const patch = Object.fromEntries(changed.map((key) => [key, s[key]]))
         parts = siblings.map((m) => m.id === existing.id ? s : { ...m, ...patch })
@@ -751,13 +784,13 @@ async function saveEdit(f, scope = '') {
   const updates = new Map(parts.map((m) => [m.id, m]))
   const proposed = existing ? db.items.map((m) => updates.get(m.id) || m) : db.items.concat(parts)
   const conflict = parts.map((m) => duplicate(m, proposed)).find(Boolean)
-  if (conflict) return sheet('已有相同记录', mini(conflict) + btn('close', '继续编辑', 'plain'))
+  if (conflict) return sheet(LiveMemoI18n.t('edit.duplicate'), mini(conflict) + btn('close', LiveMemoI18n.t('edit.continue'), 'plain'))
   db.items = proposed
   sort()
   filters = {}
   db.year = yearOf(s)
   if (!(await save((existing ? '修改' : '添加') + ' · ' + s.artist, parts.length))) return
-  toast('已保存到本机', true)
+  toast(LiveMemoI18n.t('edit.saved'), true)
   if (existing && view.year === db.year) back()
   else go('detail', { id: s.id }, true)
 }
@@ -765,15 +798,15 @@ function cropTools() {
   const c = draft.crop || { x: 50, y: 50, z: 1 }
   if (!draft.art) return ''
   return (
-    '<details><summary>调整卡片构图</summary>' +
+    '<details><summary>' + LiveMemoI18n.t('crop.title') + '</summary>' +
     ['x', 'y', 'z']
       .map(
         (k, i) =>
-          `<label>${['左右', '上下', '缩放'][i]}<input class="crop" data-k="${k}" type="range" min="${i === 2 ? 1 : 0}" max="${i === 2 ? 3 : 100}" step="${i === 2 ? 0.05 : 1}" value="${c[k]}"></label>`,
+          `<label>${[LiveMemoI18n.t('crop.horizontal'), LiveMemoI18n.t('crop.vertical'), LiveMemoI18n.t('crop.zoom')][i]}<input class="crop" data-k="${k}" type="range" min="${i === 2 ? 1 : 0}" max="${i === 2 ? 3 : 100}" step="${i === 2 ? 0.05 : 1}" value="${c[k]}"></label>`,
       )
       .join('') +
-    btn('fit', c.fit ? '填满画框' : '显示整图', 'pill') +
-    btn('uncrop', '重置', 'pill') +
+    btn('fit', c.fit ? LiveMemoI18n.t('crop.fill') : LiveMemoI18n.t('crop.full'), 'pill') +
+    btn('uncrop', LiveMemoI18n.t('crop.reset'), 'pill') +
     '</details>'
   )
 }
@@ -832,13 +865,13 @@ async function readPhoto(file) {
     !['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(file.type) ||
     file.size > 25 * 1024 * 1024
   )
-    return toast('请选择 25 MB 以内的 JPG、PNG 或 WebP 图片')
+    return toast(LiveMemoI18n.t('crop.fileLimit'))
   try {
     const bitmap = await createImageBitmap(file)
     bitmap.close()
     return uid()
   } catch {
-    toast('图片无法读取，请换一张重试')
+    toast(LiveMemoI18n.t('crop.readError'))
   }
 }
 async function upload(file, source) {
@@ -860,24 +893,36 @@ function setArt(id) {
 }
 function paste() {
   return (
-    topbar('粘贴演出清单') +
+    topbar(LiveMemoI18n.t('paste.title')) +
     `<section class="paste-sheet">
-      <div class="between"><b>每行一条记录</b>${btn('example', '填入示例', 'small')}</div>
-      <textarea id="text" rows="9" aria-label="演出清单" spellcheck="false" placeholder="艺人《演出名》城市 / 场馆 日期&#10;也支持「演出名」或不加书名号&#10;&#10;潮汐乐队《蓝色时刻》杭州 03.08–09&#10;8月16日 晴空合唱团「晚风」成都 夜场">${esc(pasteText)}</textarea>
-      <div class="between paste-meta"><span>${ic('ShieldCheck', 15)} 仅在本机识别</span><span id="lineCount">${lineCount(pasteText)}</span></div>
-      ${btn('parse', ic('ClipboardPaste', 19) + '识别演出', 'primary')}
-      <ul><li>未写年份时按 ${db.year} 年识别。日期可放在行首或行尾，支持 5.2、5/2、5月2日和完整年月日。</li><li>连续演出会按天拆分。可加「日场」「夜场」区分同一天的演出。</li><li>只写场馆时会尝试匹配城市。识别后可以逐条修改，确认后才会导入。</li></ul>
+      <div class="between"><b>${LiveMemoI18n.t('paste.line')}</b>${btn('example', LiveMemoI18n.t('paste.example'), 'small')}</div>
+      <textarea id="text" rows="9" aria-label="${LiveMemoI18n.t('paste.list')}" spellcheck="false" placeholder="${LiveMemoI18n.t('paste.format')}&#10;&#10;${esc(LiveMemoI18n.t('paste.sample'))}">${esc(pasteText)}</textarea>
+      <div class="between paste-meta"><span>${ic('ShieldCheck', 15)} ${LiveMemoI18n.t('paste.local')}</span><span id="lineCount">${lineCount(pasteText)}</span></div>
+      ${btn('parse', ic('ClipboardPaste', 19) + LiveMemoI18n.t('paste.read'), 'primary')}
+      <ul><li>${LiveMemoI18n.t('paste.dates', { year: db.year })}</li><li>${LiveMemoI18n.t('paste.sessions')}</li><li>${LiveMemoI18n.t('paste.places')}</li></ul>
     </section>`
   )
 }
 const textLines = (value) => value.split(/\r\n?|\n/).filter((line) => line.trim())
-const lineCount = (value) => textLines(value).length + ' 行'
+const lineCount = (value) => LiveMemoI18n.t('paste.lines', { count: textLines(value).length })
+const issueKeys = {
+  '缺日期': 'issue.date',
+  '请核对多个日期': 'issue.many',
+  '日期有误': 'issue.invalid',
+  '城市与场馆不符': 'issue.location',
+  '请核对场次': 'issue.slot',
+  '请核对艺人和演出名': 'issue.name',
+  '缺艺人': 'issue.artist',
+  '缺城市': 'issue.city',
+  '请核对书名号': 'issue.quotes',
+  '请核对字段长度': 'issue.length',
+}
 function readList(value) {
   const read = concertReader(db.year, db.items)
   return textLines(value).flatMap((line) => {
     const { s, issues } = read(line)
     const data = { ...blank(), ...s }
-    if (issues.length) return [{ line, issues, partial: data }]
+    if (issues.length) return [{ line, issues: issues.map(issue => issueKeys[issue] || issue), partial: data }]
     return separate(data).map((s) => ({ s, line }))
   })
 }
@@ -897,7 +942,7 @@ function verify() {
   const missingButton = missing
     ? btn(
         'inspect:' + review.findIndex((e) => !e.s),
-        missing + ' 条待补全' + ic('ChevronRight', 14),
+        LiveMemoI18n.t('paste.pending', { count: missing }) + ic('ChevronRight', 14),
         'pending-link',
       )
     : ''
@@ -907,10 +952,10 @@ function verify() {
       const date = record.start
         ? record.start.replaceAll('-', '.') +
           (record.end && record.end !== record.start ? ' – ' + record.end.replaceAll('-', '.') : '') +
-          (record.slot ? ' · ' + record.slot : '')
-        : '日期待补'
+          (record.slot ? ' · ' + slotLabel(record.slot) : '')
+        : LiveMemoI18n.t('paste.date')
       const place = [record.city, record.venue].filter(Boolean).join(' · ')
-      const info = record.picks ? ['音乐节', ...record.picks].join(' · ') : record.title
+      const info = record.picks ? [LiveMemoI18n.t('type.festival'), ...record.picks].join(' · ') : record.title
       const pending = !s
       const toggle = dup
         ? ic('Copy', 17)
@@ -920,36 +965,36 @@ function verify() {
               'include:' + i,
               ic(skip ? 'Plus' : 'Check', 17),
               'review-check',
-              `aria-label="选择第 ${i + 1} 场" aria-pressed="${!skip}"`,
+              `aria-label="${LiveMemoI18n.t('paste.choose', { count: i + 1 })}" aria-pressed="${!skip}"`,
             )
-      const detail = `<span class="grow"><small>${esc(date)}</small><b>${esc(record.artist || '艺人待补')}</b>${info ? '<span>' + esc(info) + '</span>' : ''}<span>${esc(place || '城市待补')}</span>${pending ? '<em>' + esc(issues.join(' · ')) + ' · 点按补全</em>' : dup ? '<em>重复，已跳过</em>' : ''}</span>${ic('ChevronRight', 16)}`
+      const detail = `<span class="grow"><small>${esc(date)}</small><b>${esc(record.artist || LiveMemoI18n.t('paste.artist'))}</b>${info ? '<span>' + esc(info) + '</span>' : ''}<span>${esc(place || LiveMemoI18n.t('paste.city'))}</span>${pending ? '<em>' + esc(issues.map(key => LiveMemoI18n.t(key)).join(' · ')) + ' · ' + LiveMemoI18n.t('paste.complete') + '</em>' : dup ? '<em>' + LiveMemoI18n.t('paste.skip') + '</em>' : ''}</span>${ic('ChevronRight', 16)}`
       return `<div class="review-row ${pending ? 'pending' : dup || skip ? 'muted' : ''}">${toggle}${btn('inspect:' + i, detail, 'review-info')}</div>`
     })
     .join('')
   return (
-    topbar('确认导入') +
-    `<div class="review-summary"><b>已选 ${valid.length} 场</b><small>${dups ? dups + ' 场重复' : ''}${missingButton || (!dups ? '点按记录可修改' : '')}</small></div>
-    ${missing ? '<p class="review-note">点「待补全」可查看原文。也可以先导入已选场次。</p>' : ''}
-    ${list}<div class="review-footer">${valid.length ? btn('import', '确认导入 ' + valid.length + ' 场', 'primary') : btn('back', '返回修改文字', 'plain')}</div>`
+    topbar(LiveMemoI18n.t('paste.confirm')) +
+    `<div class="review-summary"><b>${LiveMemoI18n.t('paste.selected', { count: valid.length })}</b><small>${dups ? LiveMemoI18n.t('paste.dup', { count: dups }) : ''}${missingButton || (!dups ? LiveMemoI18n.t('paste.edit') : '')}</small></div>
+    ${missing ? '<p class="review-note">' + LiveMemoI18n.t('paste.note') + '</p>' : ''}
+    ${list}<div class="review-footer">${valid.length ? btn('import', LiveMemoI18n.t('paste.import', { count: valid.length }), 'primary') : btn('back', LiveMemoI18n.t('paste.back'), 'plain')}</div>`
   )
 }
 
 function confirmBox(t, msg, act) {
-  sheet(t, `<p class="notice">${msg}</p>` + btn(act, '确认', 'primary') + btn('close', '取消', 'plain'))
+  sheet(t, `<p class="notice">${msg}</p>` + btn(act, LiveMemoI18n.t('common.confirm'), 'primary') + btn('close', LiveMemoI18n.t('common.cancel'), 'plain'))
 }
 function posterActions(action) {
   return `<div class="pair poster-actions">
-    ${btn(action, ic('ImagePlus', 18) + '从相册选择', 'primary')}
-    <button type="button" class="plain" aria-expanded="false" aria-controls="posterSearch">${ic('Search', 18)}网上搜索</button>
+    ${btn(action, ic('ImagePlus', 18) + LiveMemoI18n.t('poster.pick'), 'primary')}
+    <button type="button" class="plain" aria-expanded="false" aria-controls="posterSearch">${ic('Search', 18)}${LiveMemoI18n.t('poster.web')}</button>
   </div>
   <section id="posterSearch" hidden>
-    <label>搜索关键词<input type="search" autocomplete="off" placeholder="输入艺人或演出名称"></label>
+    <label>${LiveMemoI18n.t('poster.key')}<input type="search" autocomplete="off" placeholder="${LiveMemoI18n.t('poster.query')}"></label>
     <div class="poster-sites"></div>
     <div class="poster-prompt">
-      <div><b>AI 搜索提示词</b><button type="button" aria-live="polite"></button></div>
+      <div><b>${LiveMemoI18n.t('poster.ai')}</b><button type="button" aria-live="polite"></button></div>
       <p></p>
     </div>
-    <p class="notice">可复制到 AI 应用中搜索。找到海报后，保存到相册再回来选择。</p>
+    <p class="notice">${LiveMemoI18n.t('poster.help')}</p>
   </section>`
 }
 function setupPosterSearch(artist, title) {
@@ -959,9 +1004,9 @@ function setupPosterSearch(artist, title) {
   const prompt = panel.querySelector('.poster-prompt p')
   const copy = panel.querySelector('.poster-prompt button')
   const sites = [
-    ['必应图片', 'https://www.bing.com/images/search?q='],
-    ['Google 图片', 'https://www.google.com/search?udm=2&q='],
-    ['X 图片', 'https://x.com/search?f=image&q='],
+    [LiveMemoI18n.t('poster.bing'), 'https://www.bing.com/images/search?q='],
+    [LiveMemoI18n.t('poster.google'), 'https://www.google.com/search?udm=2&q='],
+    [LiveMemoI18n.t('poster.x'), 'https://x.com/search?f=image&q='],
   ]
   const links = sites.map(([label]) => {
     const link = document.createElement('a')
@@ -981,20 +1026,20 @@ function setupPosterSearch(artist, title) {
         if (!document.execCommand('copy')) throw new Error()
         window.getSelection().removeAllRanges()
       }
-      if (prompt.textContent === text) copy.innerHTML = ic('Check', 16) + '已复制'
+      if (prompt.textContent === text) copy.innerHTML = ic('Check', 16) + LiveMemoI18n.t('poster.copied')
     } catch {
       if (!prompt.isConnected || prompt.textContent !== text) return
       window.getSelection()?.selectAllChildren(prompt)
-      copy.textContent = '请长按下方文字复制'
+      copy.textContent = LiveMemoI18n.t('poster.hold')
     }
   }
   const sync = () => {
     const q = input.value.trim()
     copy.disabled = !q
-    copy.innerHTML = ic('Copy', 16) + '复制'
+    copy.innerHTML = ic('Copy', 16) + LiveMemoI18n.t('poster.copy')
     prompt.textContent = q
-      ? `请从官网或官方社媒查找「${q}」的高清演出海报，优先竖版。请提供原图链接和出处，不要生成图片。`
-      : '输入艺人或演出名称后，这里会显示搜索提示词。'
+      ? LiveMemoI18n.t('poster.prompt', { q })
+      : LiveMemoI18n.t('poster.empty')
     links.forEach((link, i) => {
       if (q) link.href = sites[i][1] + encodeURIComponent(q)
       else link.removeAttribute('href')
@@ -1026,7 +1071,7 @@ function pickImage(s) {
     ...db.items.filter((x) => x.artist === s.artist).flatMap((x) => x.gallery || []),
   ])
   sheet(
-    '更换海报',
+    LiveMemoI18n.t('edit.changePoster'),
     `<div class="choices">${arts.map((a) => btn('setpic:' + a, cover({ ...s, art: a, photo: null }), a === s.art ? 'on' : '', `aria-label="${a}"`)).join('')}</div>` +
       posterActions('upload'),
   )
@@ -1053,11 +1098,20 @@ document.addEventListener('input', (e) => {
     let fest = el.value === '音乐节'
     $('#festival').hidden = !fest
     $('#concert').hidden = fest
-    $('#who').textContent = fest ? '音乐节名称' : '艺人'
-    el.form.elements.artist.placeholder = fest ? '输入音乐节名称' : '输入艺名或别名'
+    $('#who').textContent = fest ? LiveMemoI18n.t('edit.festivalName') : LiveMemoI18n.t('edit.artist')
+    el.form.elements.artist.placeholder = fest ? LiveMemoI18n.t('edit.festivalHint') : LiveMemoI18n.t('edit.artistHint')
   }
 })
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'localeSelect') {
+    if (LiveMemoI18n.setLocale(e.target.value)) {
+      view.y = scrollY
+      toast('')
+      render()
+      $('#localeSelect')?.focus({ preventScroll: true })
+    }
+    return
+  }
   if (e.target.id === 'upload' || e.target.id === 'photos') {
     const f = e.target
     const form = f.form
@@ -1091,7 +1145,8 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'editor') await saveEdit(e.target)
   if (e.target.id === 'signature') {
     const username = $('#signature input').value.trim()
-    if (!username) return toast('请输入用户名')
+    if (!username) return toast(LiveMemoI18n.t('profile.required'))
+    if (username === profileName()) return modal.close()
     db.name = username
     modal.close()
     await save('修改用户名')
@@ -1117,10 +1172,10 @@ function yearSheet() {
     db.year - 1,
   ]).sort((a, b) => b - a)
   sheet(
-    '选择年份',
+    LiveMemoI18n.t('home.selectYear'),
     '<div class="choices">' +
       opts.map((y) => btn('year:' + y, y, 'pill ' + (y === db.year ? 'on' : ''))).join('') +
-      '</div><form id="yearForm"><label>其他年份<input name="y" required type="number" min="1900" max="2199" placeholder="2027"></label><button class="dark">切换年份</button></form>',
+      '</div><form id="yearForm"><label>' + LiveMemoI18n.t('year.other') + '<input name="y" required type="number" min="1900" max="2199" placeholder="2027"></label><button class="dark">' + LiveMemoI18n.t('year.change') + '</button></form>',
   )
 }
 document.addEventListener('click', async (e) => {
@@ -1153,8 +1208,8 @@ document.addEventListener('click', async (e) => {
       break
     case 'search':
       sheet(
-        '查找现场',
-        '<input id="query" type="search" placeholder="艺人、演出、城市或场馆"><div id="results">' +
+        LiveMemoI18n.t('search.title'),
+        '<input id="query" type="search" placeholder="' + LiveMemoI18n.t('search.hint') + '"><div id="results">' +
           list(db.items) +
           '</div>',
       )
@@ -1197,7 +1252,7 @@ document.addEventListener('click', async (e) => {
     case 'next':
     case 'todo':
       go('collection', {
-        title: v || (a === 'next' ? '即将到来' : '需要核对'),
+        title: v,
         [a]: v || true,
       })
       break
@@ -1207,9 +1262,9 @@ document.addEventListener('click', async (e) => {
       break
     case 'months':
       sheet(
-        '选择月份',
+        LiveMemoI18n.t('calendar.chooseMonth'),
         '<div class="choices">' +
-          Array.from({ length: 12 }, (_, i) => btn('month:' + (i + 1), i + 1 + ' 月', 'pill')).join('') +
+          Array.from({ length: 12 }, (_, i) => btn('month:' + (i + 1), LiveMemoI18n.t('calendar.monthNames').split('|')[i], 'pill')).join('') +
           '</div>',
       )
       break
@@ -1335,13 +1390,13 @@ document.addEventListener('click', async (e) => {
       if (!record) return
       const days = showDays(record)
       if (days.length > 1)
-        sheet('删除连演',
+        sheet(LiveMemoI18n.t('group.delete'),
           '<p class="notice">' + esc(record.artist + ' · ' + record.city) + '<br>' +
-          esc(dayRange(days)) + '。删除后可在回收站保留 30 天。</p>' +
-          btn('remove', '只删除 ' + esc(record.start), 'plain') +
-          btn('removeGroup', '删除整组（' + days.length + ' 场）', 'plain red') +
-          btn('close', '取消', 'plain'))
-      else confirmBox('删除演出', '这场演出将移到回收站，保留 30 天。', 'remove')
+          esc(dayRange(days)) + '<br>' + LiveMemoI18n.t('group.trash') + '</p>' +
+          btn('remove', LiveMemoI18n.t('group.remove', { date: esc(record.start) }), 'plain') +
+          btn('removeGroup', LiveMemoI18n.t('group.removeAll', { count: days.length }), 'plain red') +
+          btn('close', LiveMemoI18n.t('common.cancel'), 'plain'))
+      else confirmBox(LiveMemoI18n.t('edit.deleteTitle'), LiveMemoI18n.t('edit.deleteNotice'), 'remove')
       if (days.length > 1) modal.querySelector('[data-a=removeGroup]').ids = days.map((m) => m.id)
       break
     }
@@ -1359,9 +1414,9 @@ document.addEventListener('click', async (e) => {
     case 'example':
       if (pasteText.trim()) {
         $('#text').focus()
-        return toast('请先清空文字再填入示例')
+        return toast(LiveMemoI18n.t('paste.clear'))
       }
-      pasteText = '潮汐乐队《蓝色时刻》杭州 03.08–09\n8月16日 晴空合唱团「晚风」成都 夜场'
+      pasteText = LiveMemoI18n.t('paste.sample')
       $('#text').value = pasteText
       $('#lineCount').textContent = lineCount(pasteText)
       break
@@ -1369,7 +1424,7 @@ document.addEventListener('click', async (e) => {
       pasteText = $('#text').value
       review = readList(pasteText)
       if (review.length) go('verify')
-      else toast('请先输入演出清单')
+      else toast(LiveMemoI18n.t('paste.empty'))
       break
     case 'include':
       review[v].skip = !review[v].skip
@@ -1387,7 +1442,7 @@ document.addEventListener('click', async (e) => {
       sort()
       if (!items.some((s) => yearOf(s) === db.year)) db.year = yearOf(items[0])
       if (await save('批量导入 ' + items.length + ' 场', items.length)) {
-        toast('已导入 ' + items.length + ' 场演出')
+        toast(LiveMemoI18n.t('paste.done', { count: items.length }))
         filters = {}
         pasteText = review
           .filter((e) => !e.s)
