@@ -77,7 +77,7 @@ function memoryEditor(s) {
     <div class="mini memory-show">${cover(s)}
       <div class="grow"><b>${esc(s.artist)}</b>
       ${sub(s) ? '<small class="clip">' + esc(sub(s)) + '</small>' : ''}
-      <small class="red">${yearOf(s)}.${when(s)} · ${esc(s.city)}</small></div>
+      <small class="red">${yearOf(s)}.${esc(when(s))} · ${esc(s.city)}</small></div>
     </div>
     ${field('座位', 'seat', s.seat, 'maxlength="100" placeholder="区域、排数或座位号"')}
     <div class="rating" role="group" aria-label="评分">

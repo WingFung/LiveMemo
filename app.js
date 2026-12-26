@@ -310,7 +310,7 @@ function home() {
        cover(s) +
          (dense
            ? `<small>${md(s.start)} ${esc(s.city)}</small>`
-           : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${when(s)}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + statusOf(s) + '</span>' : ''}`),
+           : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + statusOf(s) + '</span>' : ''}`),
        'card',
        `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
      )
@@ -337,9 +337,16 @@ function filterSheet() {
   )
   modal.scrollTop = y
 }
+function showDays(s) {
+  const sameYear = db.items.filter((x) => x.artist === s.artist && yearOf(x) === yearOf(s))
+  return cards(sameYear).find((c) => c.members.some((m) => m.id === s.id))?.members || [s]
+}
+function dayRange(days) {
+  return days[0].start + ' 至 ' + days.at(-1).start + '，共 ' + days.length + ' 场'
+}
 function detail(s) {
   const others = yearItems().filter((x) => people(x).includes(s.artist))
-  const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === s.id))?.members || [s]
+  const siblings = showDays(s)
   const daytab =
     siblings.length < 2
       ? ''
@@ -366,7 +373,7 @@ function detail(s) {
       : '') +
     `<section class="paper"><h1>${esc(s.artist)}</h1><p class="muted">${esc(s.title.startsWith(s.artist + ' ') ? s.title.slice(s.artist.length) : s.title)}</p>${daytab}
  ${btn('city:' + s.city, ic('MapPin', 19) + esc(s.city + '　·　' + (s.venue || '场馆待核对')), 'row')}
- ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${when(s)}　周${'日一二三四五六'[new Date(d).getUTCDay()]}</span><b class="red small">${statusOf(s)}</b>`, 'row')}
+ ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${esc(when(s))}　周${'日一二三四五六'[new Date(d).getUTCDay()]}</span><b class="red small">${statusOf(s)}</b>`, 'row')}
  ${s.picks ? '<h2>想看的艺人</h2>' + s.picks.map((a) => row('artist:' + a, 'Music2', a)).join('') : others.length > 1 ? row('artist:' + s.artist, 'Tickets', '同一艺人的 ' + others.length + ' 场演出') : ''}
  ${!s.venue || s.venue.includes('核对') ? row('edit:' + s.id, 'CircleAlert', '核对场馆') : ''}
  ${memorySummary(s)}
@@ -554,7 +561,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.10')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.11')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -664,7 +671,7 @@ function duplicate(s, arr = db.items) {
 function sort() {
   db.items.sort(byDate)
 }
-async function saveEdit(f, confirmed = false) {
+async function saveEdit(f, scope = '') {
   let v = Object.fromEntries(new FormData(f)),
     fest = v.type === '音乐节'
   let s = {
@@ -676,7 +683,7 @@ async function saveEdit(f, confirmed = false) {
     short: fest ? '' : v.short.trim(),
     start: v.start,
     end: v.end || v.start,
-    slot: v.slot,
+    slot: v.slot.trim(),
     picks: fest
       ? unique(lineupTokens(v.picks).map(({ query }) => query).filter(Boolean))
       : null,
@@ -685,28 +692,37 @@ async function saveEdit(f, confirmed = false) {
   if (!s.artist || !s.city) return toast('请填写名称和城市')
   if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
     return toast('请检查日期，连续演出最多 366 天')
-  if (!confirmed && (view.index != null || !find(s.id)) && dates(s).length > 7) return confirmBox('确认添加演出', '将添加 ' + dates(s).length + ' 场演出，确定继续吗？', 'confirmAddMany')
+  let parts = separate(s)
+  if (!scope && parts.length > 7)
+    return confirmBox('确认添加演出', '将添加 ' + parts.length + ' 场演出，确定继续吗？', 'confirmAddMany')
   if (view.index != null) {
     const { line, skip } = review[view.index]
-    review.splice(view.index, 1, ...separate(s).map((s) => ({ s, line, skip })))
+    review.splice(view.index, 1, ...parts.map((s) => ({ s, line, skip })))
     back()
     return
   }
-  let parts = separate(s),
-    other = parts.map((x) => duplicate(x)).find(Boolean)
-  if (other) return sheet('已有相同记录', mini(other) + btn('close', '继续编辑', 'plain'))
   const existing = find(s.id)
   if (existing) {
-    const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === existing.id))?.members || [existing]
-    const keys = ['artist', 'title', 'city', 'venue', 'short', 'picks', 'art', 'crop', 'tint']
+    const siblings = showDays(existing)
+    const keys = ['artist', 'title', 'city', 'venue', 'short', 'art', 'crop', 'tint']
     const changed = keys.filter((key) => JSON.stringify(s[key]) !== JSON.stringify(existing[key]))
-    const updates = siblings.map((m) => m.id === existing.id ? s : { ...m, ...Object.fromEntries(changed.map((key) => [key, s[key]])) })
-    const proposed = db.items.map((m) => updates.find((x) => x.id === m.id) || m)
-    const conflict = updates.map((m) => duplicate(m, proposed)).find(Boolean)
-    if (conflict) return sheet('已有相同记录', mini(conflict) + btn('close', '继续编辑', 'plain'))
-    db.items = proposed
+    if (siblings.length > 1 && changed.length && !!s.picks === !!existing.picks) {
+      if (!scope)
+        return sheet('保存连演修改',
+          '<p class="notice">' + esc(dayRange(siblings)) + '。整组只同步改过的演出信息和海报，日期、场次、状态和想看的艺人仅改当天。</p>' +
+          btn('saveDay', '只修改 ' + esc(existing.start), 'plain') +
+          btn('saveGroup', '同步到整组', 'primary') + btn('close', '取消', 'plain'))
+      if (scope === 'saveGroup') {
+        const patch = Object.fromEntries(changed.map((key) => [key, s[key]]))
+        parts = siblings.map((m) => m.id === existing.id ? s : { ...m, ...patch })
+      }
+    }
   }
-  else db.items.push(...parts)
+  const updates = new Map(parts.map((m) => [m.id, m]))
+  const proposed = existing ? db.items.map((m) => updates.get(m.id) || m) : db.items.concat(parts)
+  const conflict = parts.map((m) => duplicate(m, proposed)).find(Boolean)
+  if (conflict) return sheet('已有相同记录', mini(conflict) + btn('close', '继续编辑', 'plain'))
+  db.items = proposed
   sort()
   filters = {}
   db.year = yearOf(s)
@@ -1278,22 +1294,36 @@ document.addEventListener('click', async (e) => {
     case 'saveyear':
       download(storedMedia.get(db.recaps[v]), 'LiveMemo-' + v + '.jpg')
       break
-    case 'confirmAddMany': modal.close(); await saveEdit($('#editor'), true); break
+    case 'confirmAddMany':
+    case 'saveDay':
+    case 'saveGroup':
+      modal.close()
+      await saveEdit($('#editor'), a)
+      break
     case 'delete': {
-      const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === draft.id))?.members || []
-      if (siblings.length > 1) sheet('删除演出', '<p class="notice">这组连演共 ' + siblings.length + ' 场。所选演出将移到回收站，保留 30 天。</p>' + btn('remove', '只删除这一天', 'plain') + btn('removeGroup', '删除整组', 'primary') + btn('close', '取消', 'plain'))
+      const record = find(draft.id)
+      if (!record) return
+      const days = showDays(record)
+      if (days.length > 1)
+        sheet('删除连演',
+          '<p class="notice">' + esc(record.artist + ' · ' + record.city) + '<br>' +
+          esc(dayRange(days)) + '。删除后可在回收站保留 30 天。</p>' +
+          btn('remove', '只删除 ' + esc(record.start), 'plain') +
+          btn('removeGroup', '删除整组（' + days.length + ' 场）', 'plain red') +
+          btn('close', '取消', 'plain'))
       else confirmBox('删除演出', '这场演出将移到回收站，保留 30 天。', 'remove')
+      if (days.length > 1) modal.querySelector('[data-a=removeGroup]').ids = days.map((m) => m.id)
       break
     }
     case 'remove':
     case 'removeGroup': {
-      const siblings = cards(yearItems()).find((c) => c.members.some((m) => m.id === draft.id))?.members || []
-      const ids = new Set(a === 'removeGroup' ? siblings.map((m) => m.id) : [draft.id])
+      const ids = new Set(a === 'removeGroup' ? el.ids : [draft.id])
       const removed = db.items.filter((x) => ids.has(x.id))
-      db.trash.unshift(...removed.map((x) => ({ ...x, deleted: Date.now() })))
+      const deleted = Date.now()
+      db.trash.unshift(...removed.map((x) => ({ ...x, deleted })))
       db.items = db.items.filter((x) => !ids.has(x.id))
       modal.close()
-      if (await save('删除 · ' + draft.artist)) go('home', {}, true)
+      if (await save('删除 · ' + draft.artist, removed.length)) go('home', {}, true)
       break
     }
     case 'example':

@@ -48,6 +48,25 @@ function backup() {
  <p class="notice">完整备份包含全部年份、回收站、已保存的回顾、图片和偏好。历史恢复点只保留在本机。JSON 和 CSV 仅供查阅。</p>`
   )
 }
+// Keep stored history in its original form, even when a locale is loaded.
+function historyReason(reason) {
+  if (!reason || typeof LiveMemoI18n === 'undefined') return reason
+  const actions = {
+    添加: 'add', 修改: 'edit', 删除: 'delete', 现场回忆: 'memory',
+    修改用户名: 'username', 修改应用主题色: 'theme', 从备份恢复: 'backup',
+    回退历史版本: 'rollback', 恢复演出: 'restoreShow', 移出回收站: 'removeShow',
+    修改单场分享设置: 'singleShare', 添加演出海报: 'poster', 修改分享风格: 'shareStyle',
+    修改分享排版: 'shareLayout', 修改分享设置: 'shareSettings', 编辑海报墙: 'posterWall',
+    保存年度回顾: 'recap',
+  }
+  const batch = reason.match(/^批量导入 (\d+) 场$/)
+  const named = reason.match(/^(添加|修改|删除|现场回忆) · (.*)$/)
+  const action = named ? named[1] : reason
+  if (!batch && !Object.hasOwn(actions, action)) return reason
+  const key = 'history.reason.' + (batch ? 'import' : actions[action])
+  const label = LiveMemoI18n.t(key, { name: named?.[2], count: batch?.[1] })
+  return label === key ? reason : label
+}
 function timeline() {
   return (
     topbar('历史版本') +
@@ -57,7 +76,7 @@ function timeline() {
         btn(
           'point:' + i,
           ic('History') +
-            `<div class="grow">${esc(h.reason)} 前<br><small>${stamp(h.at)} · ${h.data.items.length} 场</small></div>` +
+            `<div class="grow">${esc(historyReason(h.reason))} 前<br><small>${stamp(h.at)} · ${h.data.items.length} 场</small></div>` +
             ic('ChevronRight', 16),
           'row',
         ),
@@ -175,7 +194,7 @@ async function book(state) {
  <main>${cards(a)
    .map(
      (s) =>
-       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${when(s)} · ${esc(s.city)}</p><details><summary>演出详情</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${when(x)}　${statusOf(x)}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div>${bookPlaylist(x)}${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
+       `<section>${s.art ? '<img src="' + blobs[s.art] + '">' : ''}<h3>${esc(s.artist)}</h3>${esc(sub(s))}<p>${esc(when(s))} · ${esc(s.city)}</p><details><summary>演出详情</summary>${esc(s.title)}<br>${esc(s.venue)}${s.members.map((x) => `<p>${esc(when(x))}　${statusOf(x)}　${esc(x.seat)} ${'★'.repeat(+x.rating || 0)}</p><div>${esc(x.note)}</div>${bookPlaylist(x)}${(x.memories || []).map((k) => '<img src="' + blobs[k] + '">').join('')}`).join('')}</details></section>`,
    )
    .join('')}</main>`
     })
@@ -247,8 +266,7 @@ function verifyState(state) {
         s.end === s.start,
     )
     check(
-      str(s.slot) &&
-        statuses.includes(s.status) &&
+      statuses.includes(s.status) &&
         /^#[a-f0-9]{6}$/i.test(s.tint),
     )
     check(!s.url || (str(s.url) && /^https?:\/\//i.test(s.url)))
