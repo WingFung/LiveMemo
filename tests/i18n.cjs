@@ -4,14 +4,14 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const root = path.join(__dirname, '..')
-function setup(initial, denied = false) {
+function setup(initial, denied = false, navigator = { language: 'zh-CN' }) {
   const values = { 'livememo.locale': initial }
   const document = { documentElement: { lang: '' } }
   const localStorage = {
     getItem(key) { if (denied) throw Error('denied'); return values[key] },
     setItem(key, value) { if (denied) throw Error('denied'); values[key] = value }
   }
-  const context = vm.createContext({ document, localStorage })
+  const context = vm.createContext({ document, localStorage, navigator })
   for (const file of ['i18n.js', 'i18n-locales.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context)
   return { i18n: vm.runInContext('LiveMemoI18n', context), values, document }
 }
@@ -104,4 +104,27 @@ test('localized import examples produce three shows, including a two-day run', (
     assert.equal(first.s.end, '2026-03-09')
     assert.equal(last.s.slot, '夜场')
   }
+})
+
+test('browser primary language determines the default without saving it', () => {
+  const cases = {
+    'zh': 'zh-CN', 'zh-CN': 'zh-CN', 'zh-SG': 'zh-CN', 'zh-Hans-HK': 'zh-CN',
+    'zh-TW': 'zh-TW', 'zh-hk': 'zh-TW', 'zh-MO': 'zh-TW', 'zh-Hant-CN': 'zh-TW',
+    'ja': 'ja', 'ja-JP': 'ja', 'en-GB': 'en', 'ko-KR': 'en', 'fr': 'en', '???': 'en',
+  }
+  for (const [language, expected] of Object.entries(cases)) {
+    const { i18n, document, values } = setup(undefined, false, { language, languages: [language, 'ja'] })
+    assert.equal(i18n.getLocale(), expected, language)
+    assert.equal(document.documentElement.lang, expected)
+    assert.equal(values['livememo.locale'], undefined)
+  }
+  assert.equal(setup(null, false, {}).i18n.getLocale(), 'en')
+  assert.equal(setup(null, false, { languages: ['ja-JP'] }).i18n.getLocale(), 'ja')
+})
+
+test('manual selection overrides the browser unless unavailable or invalid', () => {
+  const browser = { language: 'zh-HK' }
+  assert.equal(setup('ja', false, browser).i18n.getLocale(), 'ja')
+  assert.equal(setup('ja', true, browser).i18n.getLocale(), 'zh-TW')
+  assert.equal(setup('invalid', false, browser).i18n.getLocale(), 'zh-TW')
 })

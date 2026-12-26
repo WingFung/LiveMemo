@@ -1468,7 +1468,7 @@ document.addEventListener('click', async (e) => {
       break
     case 'language':
       modal.close()
-      if (v !== LiveMemoI18n.getLocale() && LiveMemoI18n.setLocale(v)) {
+      if (LiveMemoI18n.setLocale(v)) {
         view.y = scrollY
         toast('')
         render()

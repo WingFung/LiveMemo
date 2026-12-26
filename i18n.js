@@ -4,7 +4,24 @@ const LiveMemoI18n = (() => {
   const supported = Object.freeze(Object.keys(languages))
   const catalogs = Object.create(null)
   const storageKey = 'livememo.locale'
-  let locale = 'zh-CN'
+  function browserLocale() {
+    if (typeof navigator === 'undefined') return 'en'
+    const preferred = navigator.language || navigator.languages?.[0]
+    if (!preferred) return 'en'
+    try {
+      const { language, script, region } = new Intl.Locale(preferred)
+      if (language === 'ja') return 'ja'
+      if (language !== 'zh') return 'en'
+      // An explicit script takes precedence over the regional default.
+      if (script === 'Hant') return 'zh-TW'
+      if (script === 'Hans') return 'zh-CN'
+      return ['TW', 'HK', 'MO'].includes(region) ? 'zh-TW' : 'zh-CN'
+    } catch {
+      return 'en'
+    }
+  }
+  // Keep automatic detection separate from a deliberate choice in Settings.
+  let locale = browserLocale()
   try {
     const saved = localStorage.getItem(storageKey)
     if (supported.includes(saved)) locale = saved

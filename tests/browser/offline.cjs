@@ -22,7 +22,25 @@ async function run() {
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
-    const context = await browser.newContext({ viewport: { width: 375, height: 760 } })
+    for (const [locale, expected] of Object.entries({
+      'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'en',
+    })) {
+      const fresh = await browser.newContext({ locale })
+      const tab = await fresh.newPage()
+      await tab.goto(url)
+      await tab.waitForFunction(() => navigator.serviceWorker.controller && readyOffline)
+      await fresh.setOffline(true)
+      for (const reload of [false, true]) {
+        if (reload) await tab.reload()
+        await tab.waitForSelector('nav')
+        assert.equal(await tab.getAttribute('html', 'lang'), expected, locale)
+        assert.equal(await tab.getAttribute('nav [data-a=home]', 'aria-label'), labels[expected])
+        assert.equal(await tab.evaluate(() => localStorage.getItem('livememo.locale')), null)
+      }
+      await fresh.close()
+      console.log(locale, '→', expected, 'first visit and offline reload passed')
+    }
+    const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 375, height: 760 } })
     const errors = []
     context.on('page', p => {
       p.setDefaultTimeout(6000)
@@ -68,6 +86,10 @@ async function run() {
     console.log(cache.length, 'cached files')
     await context.setOffline(true)
     server.close()
+    await click('me')
+    await chooseLanguage('zh-CN', 'zh-CN')
+    await check('zh-CN')
+    await page.reload()
     // Traverse every ordered pair, including switches back into the default language.
     const route = ['zh-CN','en','ja','en','zh-TW','ja','zh-TW','en','zh-CN','ja','zh-CN','zh-TW','zh-CN']
     const pairs = new Set()
