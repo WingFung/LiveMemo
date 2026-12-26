@@ -245,6 +245,36 @@ function sheet(t, html) {
   modal.innerHTML = `<header><h2 style="margin:0">${t}</h2>${icon('close', 'X', '关闭')}</header>` + html
   modal.showModal()
 }
+function editSignature() {
+  sheet(
+    '修改用户名',
+    `<form id="signature"><input aria-label="用户名" required maxlength="18" enterkeyhint="done" value="${esc(db.name)}"><p class="notice">新分享图将使用此署名，已导出的图片不变。</p><button class="primary">保存用户名</button></form>`,
+  )
+  modal.classList.add('signature-dialog')
+  const form = $('#signature')
+  const viewport = window.visualViewport || window
+  // The keyboard can shrink and pan the visible area without resizing the page.
+  const fit = () => {
+    if (!form.isConnected) return
+    const height = viewport.height || window.innerHeight
+    modal.style.setProperty('--signature-height', height + 'px')
+    modal.style.setProperty('--signature-top', (viewport.offsetTop || 0) + 'px')
+    form.classList.toggle('compact', height < 300)
+  }
+  fit()
+  viewport.addEventListener('resize', fit)
+  viewport.addEventListener('scroll', fit)
+  modal.addEventListener('close', () => {
+    viewport.removeEventListener('resize', fit)
+    viewport.removeEventListener('scroll', fit)
+    modal.classList.remove('signature-dialog')
+    modal.style.removeProperty('--signature-height')
+    modal.style.removeProperty('--signature-top')
+  }, { once: true })
+  const input = form.querySelector('input')
+  input.focus({ preventScroll: true })
+  input.select()
+}
 function light(url) {
   modal.className = 'light'
   modal.innerHTML = icon('close', 'X', '关闭') + `<img src="${url}" alt="放大查看">`
@@ -561,7 +591,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="修改用户名与分享署名，当前为${esc(db.name)}"><span class="avatar">${esc([...db.name][0] || '我')}</span><span class="grow"><strong>${esc(db.name)}</strong><small>${db.year}　 /　 ${count} 场演出</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>我的收藏</h2>${row('all', 'Grid3X3', '海报总览', cards(yearItems()).length + ' 张')}${row('manage', 'Tickets', '所有年份', db.items.length + ' 场')}${row('next', 'CalendarCheck', '即将到来', collection({ next: true }).length + ' 场')}${row('todo', 'CircleAlert', '需要核对', collection({ todo: true }).length + ' 场')}${row('album', 'Images', '保存的年度回顾', Object.keys(db.recaps).length + ' 张')}
  <h2>数据管理</h2>${row('backup', 'FileArchive', '备份与恢复')}${row('storage', 'HardDrive', '离线与存储', offlineText())}${row('timeline', 'History', '历史版本', ledger.history.length + ' 个')}${row('trash', 'Trash2', '回收站', db.trash.length + ' 场')}
- <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.11')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
+ <h2>应用</h2>${row('themes', 'Palette', '主题色', themes[currentTheme()][0])}${row('install', 'Smartphone', '安装与更新', 'LiveMemo 1.14.12')}<p class="notice">收藏只保存在本设备的当前浏览器中。换机或清除数据前，请导出完整备份。</p>`
   )
 }
 function manage() {
@@ -1384,11 +1414,7 @@ document.addEventListener('click', async (e) => {
       }
       break
     case 'name':
-      sheet(
-        '修改用户名',
-        `<form id="signature"><input aria-label="用户名" required maxlength="18" value="${esc(db.name)}"><p class="notice">用户名也会作为分享图的署名。已导出的图片保持不变。</p><button class="primary">保存用户名</button></form>`,
-      )
-      $('#signature input').select()
+      editSignature()
       break
     case 'reload':
       location.reload()

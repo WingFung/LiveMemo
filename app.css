@@ -510,6 +510,38 @@ dialog {
 dialog::backdrop {
   background: #10132278;
 }
+dialog[open].signature-dialog {
+  position: fixed;
+  top: calc(var(--signature-top, 0px) + var(--signature-height, 100dvh) / 2);
+  bottom: auto;
+  transform: translateY(-50%);
+  margin: 0 auto;
+  width: min(420px, 92vw);
+  max-height: calc(var(--signature-height, 100dvh) - 20px);
+  overflow-y: auto;
+  border-radius: 20px;
+  padding: 4px 18px 18px;
+}
+#signature .notice {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+#signature .primary {
+  margin: 0;
+}
+#signature.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+#signature.compact .notice {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
+#signature.compact input {
+  margin: 0;
+}
 body:has(dialog[open]) {
   overflow: hidden;
 }
