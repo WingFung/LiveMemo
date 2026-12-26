@@ -1188,6 +1188,22 @@ input[type='date'] {
   font-weight: 600;
   background: var(--tint);
 }
+.language-list {
+  margin-top: 6px;
+}
+.language-list button {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  justify-content: space-between;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+.language-list button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--theme-ink);
+  font-weight: 600;
+}
 .theme-grid i {
   display: grid;
   place-items: center;
@@ -2975,31 +2991,6 @@ dialog .choices:empty:has(+ .poster-actions) {
 #posterSearch .notice {
   margin: 12px 0;
 }
-/* Language selector follows the settings rows while keeping a native select. */
-.locale-setting {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  margin: 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 1rem;
-  font-weight: 600;
-}
-.locale-setting select {
-  width: auto;
-  max-width: 60%;
-  min-height: 44px;
-  margin: 0 0 0 auto;
-  padding: 8px 32px 8px 12px;
-  border: 0;
-  background-color: transparent;
-  color: var(--muted);
-  font-size: .9rem;
-  text-align: right;
-}
-.locale-setting select:focus-visible { outline: 2px solid var(--theme-ink); outline-offset: 2px; }
 /* Localized empty hint while the native date control is not being edited. */
 .date-control { display: block; position: relative; }
 .date-control[data-empty="true"]:not(:focus-within)::after {

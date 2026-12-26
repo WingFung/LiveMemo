@@ -31,6 +31,23 @@ async function run() {
     })
     let page = await context.newPage()
     const click = action => page.click('[data-a="' + action + '"]')
+    const openLanguages = async current => {
+      await click('languages')
+      const options = page.locator('dialog .language-list button')
+      assert.equal(await options.count(), Object.keys(labels).length)
+      const rows = await options.evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().top))
+      assert.ok(rows.every((y, i) => !i || y > rows[i - 1]))
+      const selected = page.locator('dialog [aria-pressed="true"]')
+      assert.equal(await selected.getAttribute('lang'), current)
+      assert.equal(await selected.locator('svg').count(), 1)
+    }
+    const chooseLanguage = async (current, lang) => {
+      await openLanguages(current)
+      await click('language:' + lang)
+      assert.equal(await page.isVisible('dialog'), false)
+      assert.equal(await page.innerText('[data-a=languages] small'),
+        await page.evaluate(() => LiveMemoI18n.languages[LiveMemoI18n.getLocale()]))
+    }
     const check = async lang => {
       await page.waitForSelector('nav')
       assert.equal(await page.getAttribute('html', 'lang'), lang)
@@ -57,8 +74,7 @@ async function run() {
     for (const [i, lang] of route.entries()) {
       if (!i) continue
       await click('me')
-      assert.equal(await page.inputValue('#localeSelect'), route[i-1])
-      await page.selectOption('#localeSelect', lang)
+      await chooseLanguage(route[i-1], lang)
       await check(lang)
       await page.reload()
       await check(lang)
@@ -68,14 +84,16 @@ async function run() {
     console.log('All 12 offline transitions and reloads passed')
     for (const lang of ['en','ja','zh-TW','zh-CN']) {
       await click('me')
-      await page.selectOption('#localeSelect',lang)
+      await chooseLanguage(await page.getAttribute('html', 'lang'), lang)
       await page.close()
       page = await context.newPage()
       await page.goto(url)
       await check(lang)
       await page.waitForFunction(() => readyOffline)
       await click('me')
-      assert.equal(await page.inputValue('#localeSelect'), lang)
+      await openLanguages(lang)
+      await click('close')
+      await check(lang)
       await click('name')
       await page.waitForSelector('#signature')
       await click('close')

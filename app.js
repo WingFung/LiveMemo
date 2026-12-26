@@ -12,6 +12,7 @@ const ic = (n, w = 21) =>
   `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]}</svg>`
 // Compact inline artwork for the template picker and application settings.
 Object.assign(icons, {
+  Globe: '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20"/>',
   PosterWall:
     '<rect x="3" y="2.5" width="7.2" height="10.8" rx="1.6"/><rect x="13.8" y="10.7" width="7.2" height="10.8" rx="1.6"/><rect x="3" y="16.6" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/><rect x="13.8" y="2.5" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/>',
   Stub: '<g transform="rotate(-12 12 12)"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v3a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5v-3A1.5 1.5 0 0 1 4 5Z"/><path d="M15.5 5.5V7m0 4v2m0 4v1.5M8 10h4m-4 4h2"/></g>',
@@ -170,6 +171,22 @@ function applyTheme() {
   css.setProperty('--theme', accent)
   css.setProperty('--theme-ink', ink)
   css.setProperty('--on-theme', on)
+}
+function languageSheet() {
+  const current = LiveMemoI18n.getLocale()
+  sheet(
+    LiveMemoI18n.t('settings.language'),
+    `<div class="language-list">${Object.entries(LiveMemoI18n.languages)
+      .map(([code, name]) =>
+        btn(
+          'language:' + code,
+          name + (code === current ? ic('Check', 18) : ''),
+          '',
+          `lang="${code}" aria-pressed="${code === current}"`,
+        ),
+      )
+      .join('')}</div>`,
+  )
 }
 function themeSheet() {
   const current = currentTheme()
@@ -612,7 +629,7 @@ function me() {
     `<button type="button" data-a="name" class="flex profile" aria-label="${esc(LiveMemoI18n.t('me.editName', { name: displayName }))}"><span class="avatar">${esc([...displayName][0] || LiveMemoI18n.t('me.avatar'))}</span><span class="grow"><strong>${esc(displayName)}</strong><small>${db.year}　 /　 ${meCount('me.showsCount', count)}</small></span>${ic('Pencil', 19)}</button>
  ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', cards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', collection({ todo: true }).length))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
  <h2>${LiveMemoI18n.t('me.data')}</h2>${row('backup', 'FileArchive', LiveMemoI18n.t('me.backup'))}${row('storage', 'HardDrive', LiveMemoI18n.t('me.storage'), offlineText())}${row('timeline', 'History', LiveMemoI18n.t('me.history'), meCount('me.recordCount', ledger.history.length))}${row('trash', 'Trash2', LiveMemoI18n.t('me.trash'), meCount('me.showCount', db.trash.length))}
- <h2>${LiveMemoI18n.t('me.app')}</h2><label class="locale-setting"><span>${LiveMemoI18n.t('settings.language')}</span><select id="localeSelect">${Object.entries(LiveMemoI18n.languages).map(([code, name]) => `<option lang="${code}" value="${code}"${code === LiveMemoI18n.getLocale() ? ' selected' : ''}>${name}</option>`).join('')}</select></label>${row('themes', 'Palette', LiveMemoI18n.t('me.theme'), LiveMemoI18n.t('theme.' + currentTheme()))}${row('install', 'Smartphone', LiveMemoI18n.t('me.install'), 'LiveMemo ' + CACHE_ID.replace('lm-offline-', ''))}<p class="notice">${LiveMemoI18n.t('me.notice')}</p>`
+ <h2>${LiveMemoI18n.t('me.app')}</h2>${row('languages', 'Globe', LiveMemoI18n.t('settings.language'), LiveMemoI18n.languages[LiveMemoI18n.getLocale()])}${row('themes', 'Palette', LiveMemoI18n.t('me.theme'), LiveMemoI18n.t('theme.' + currentTheme()))}${row('install', 'Smartphone', LiveMemoI18n.t('me.install'), 'LiveMemo ' + CACHE_ID.replace('lm-offline-', ''))}<p class="notice">${LiveMemoI18n.t('me.notice')}</p>`
   )
 }
 function manage() {
@@ -1103,15 +1120,6 @@ document.addEventListener('input', (e) => {
   }
 })
 document.addEventListener('change', async (e) => {
-  if (e.target.id === 'localeSelect') {
-    if (LiveMemoI18n.setLocale(e.target.value)) {
-      view.y = scrollY
-      toast('')
-      render()
-      $('#localeSelect')?.focus({ preventScroll: true })
-    }
-    return
-  }
   if (e.target.id === 'upload' || e.target.id === 'photos') {
     const f = e.target
     const form = f.form
@@ -1455,6 +1463,18 @@ document.addEventListener('click', async (e) => {
       }
       break
     }
+    case 'languages':
+      languageSheet()
+      break
+    case 'language':
+      modal.close()
+      if (v !== LiveMemoI18n.getLocale() && LiveMemoI18n.setLocale(v)) {
+        view.y = scrollY
+        toast('')
+        render()
+        $('[data-a="languages"]').focus({ preventScroll: true })
+      }
+      break
     case 'themes':
       themeSheet()
       break
