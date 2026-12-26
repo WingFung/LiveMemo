@@ -123,6 +123,10 @@ small,
   height: 44px;
   flex: none;
 }
+.home-head .brand {
+  flex: none;
+  white-space: nowrap;
+}
 .home-head .end {
   display: flex;
   align-items: center;
@@ -148,16 +152,32 @@ small,
   .home-head .brand-mark {
     width: 21px;
   }
-  .home-share {
+  .recap-stats .home-share {
+    font-size: 0.76rem;
+    padding: 0 9px;
+  }
+  .recap-stats .home-share svg {
+    display: none;
+  }
+}
+@media (max-width: 389px) {
+  .home-head .home-share {
     font-size: 0.76rem;
     padding: 0 9px;
     margin-right: 0;
   }
-  .home-share svg {
-    display: none;
-  }
   .home-head .icon {
     width: 40px;
+  }
+}
+@media (max-width: 359px) {
+  .home-head .home-share {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+  .home-head .home-share span {
+    display: none;
   }
 }
 main {
@@ -220,6 +240,27 @@ header i,
   margin: 4px auto 0 3%;
   white-space: nowrap;
   font-size: clamp(0.75rem, 3.4vw, 0.94rem);
+}
+/* Wrap only between complete counts. Clip the separator when it starts a new line. */
+.home-counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.2em;
+  overflow: hidden;
+}
+.home-counts span + span {
+  position: relative;
+}
+.home-counts span + span::before {
+  content: '·';
+  position: absolute;
+  right: 100%;
+  width: 1.2em;
+  text-align: center;
+}
+.hero .switch,
+.hero .yearpick {
+  flex: none;
 }
 .switch {
   display: flex;

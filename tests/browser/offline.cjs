@@ -16,6 +16,69 @@ const server = createServer((req, res) => {
   res.end(readFileSync(join(root, file)))
 })
 const labels = { 'zh-CN': '现场', 'zh-TW': '現場', en: 'Shows', ja: 'ライブ' }
+async function checkHome(page, lang) {
+  const label = { en: 'Share', ja: 'シェア', 'zh-CN': '制作分享图', 'zh-TW': '製作分享圖' }[lang]
+  await page.evaluate(() => go('home', {}, true))
+  const share = page.locator('.home-head .home-share')
+  assert.equal(await share.getAttribute('aria-label'), label)
+  assert.equal(await share.locator('span').textContent(), label)
+  const counts = await page.locator('.home-counts span').allTextContents()
+  assert.equal(counts[1], { en: '1 artist', ja: '1組のアーティスト', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
+  // Exercise a festival lineup overlapping a two-day run without saving test data.
+  if (lang === 'en') {
+    const results = await page.evaluate(() => {
+      const items = db.items
+      const previous = filters
+      const read = city => {
+        filters = city ? { city } : {}
+        const container = document.createElement('div')
+        container.innerHTML = home()
+        return [...container.querySelectorAll('.home-counts span')].map(el => el.textContent)
+      }
+      try {
+        db.items = [...items, { ...items[0], id: 'festival', artist: 'Festival', city: 'Osaka',
+          picks: [items[0].artist, 'Pulse', 'Pulse'] }]
+        return [read(), read('Tokyo'), read('Osaka'), read('Seoul')]
+      } finally {
+        db.items = items
+        filters = previous
+      }
+    })
+    assert.deepEqual(results, [
+      ['3 shows', '2 artists'], ['2 shows', '1 artist'], ['1 show', '2 artists'], ['0 shows', '0 artists'],
+    ])
+  }
+  for (const width of [320, 350, 359, 360, 374, 375, 389, 390, 402, 430, 768]) {
+    await page.setViewportSize({ width, height: 760 })
+    const errors = await page.evaluate(() => {
+      const errors = []
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect()
+      const brand = bounds('.home-head .brand')
+      const button = bounds('.home-head .home-share')
+      if (brand.right > button.left || brand.height > 30) errors.push('brand')
+      if (bounds('.home-head .icon:last-child').right > innerWidth) errors.push('filter')
+      if ((bounds('.home-share span').width > 0) !== (innerWidth >= 360)) errors.push('label')
+      if (!bounds('.home-share svg').width) errors.push('icon')
+      const container = document.querySelector('.home-counts')
+      const spans = [...container.children]
+      const originals = spans.map(el => el.textContent)
+      for (const size of ['1', '128', '9999']) {
+        spans.forEach((el, i) => { el.textContent = originals[i].replace(/\d+/, size) })
+        if (spans.some(el => el.getBoundingClientRect().right > container.getBoundingClientRect().right + 1))
+          errors.push('clipped count ' + size)
+        if (bounds('.hero .switch').right > innerWidth) errors.push('view switch')
+      }
+      spans.forEach((el, i) => { el.textContent = originals[i] })
+      return errors
+    })
+    assert.deepEqual(errors, [], lang + ' ' + width + 'px ' + errors.join(', '))
+  }
+  await page.setViewportSize({ width: 320, height: 760 })
+  await share.click()
+  await page.waitForSelector('.studio')
+  await page.evaluate(() => go('home', {}, true))
+  console.log(lang, 'home layout passed at 11 widths')
+}
 async function run() {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -140,6 +203,7 @@ async function run() {
         await page.click('#editor button.primary')
         await page.waitForSelector('.daytabs')
       }
+      await checkHome(page, lang)
       for (const width of [375,320]) {
         await page.setViewportSize({width,height:760})
         const report = await page.evaluate(async () => {

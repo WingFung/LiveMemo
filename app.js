@@ -359,14 +359,17 @@ function home() {
   let arr = filtered(filters),
     dense = db.dense,
     tags = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => filterLabel(k, v))
+  const artistCount = unique(arr.flatMap(people)).length
+  const showsLabel = LiveMemoI18n.t(arr.length === 1 ? 'home.showOne' : 'home.showMany', { count: arr.length })
+  const artistsLabel = LiveMemoI18n.t(artistCount === 1 ? 'home.artistOne' : 'home.artistMany', { count: artistCount })
   const makeShare = btn(
     'share',
-    ic('Share2', 16) + LiveMemoI18n.t("home.share"),
+    ic('Share2', 16) + `<span>${LiveMemoI18n.t('home.share')}</span>`,
     'home-share',
-    arr.some(inTour) ? '' : 'disabled',
+    `aria-label="${esc(LiveMemoI18n.t('home.share'))}" ${arr.some(inTour) ? '' : 'disabled'}`,
   )
   return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', LiveMemoI18n.t("home.search"))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t("home.filter"))}</div></header>
- <div class="hero"><button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t("home.selectYear")}"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small>${LiveMemoI18n.t(arr.length === 1 ? 'home.showOne' : 'home.showMany', {count: arr.length})} &nbsp;·&nbsp; ${LiveMemoI18n.t(unique(arr.map((s) => s.city)).length === 1 ? 'home.cityOne' : 'home.cityMany', {count: unique(arr.map((s) => s.city)).length})}</small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="' + esc(LiveMemoI18n.t('home.twoColumns')) + '"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="' + esc(LiveMemoI18n.t('home.compact')) + '"')}</div></div>
+ <div class="hero"><button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t("home.selectYear")}"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small class="home-counts"><span>${showsLabel}</span> <span>${artistsLabel}</span></small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="' + esc(LiveMemoI18n.t('home.twoColumns')) + '"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="' + esc(LiveMemoI18n.t('home.compact')) + '"')}</div></div>
  ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
  <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
    .map((s) => {
