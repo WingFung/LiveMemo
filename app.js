@@ -88,7 +88,7 @@ function cropStyle(s) {
     : ''
 }
 function cover(s) {
-  return `<div class="cover" style="background:${s.tint || '#2a3145'}">${s.art ? `<img ${cropStyle(s)} src="${src(s)}" alt="">` : ic('Tickets', 33)}</div>`
+  return `<div class="cover" style="background:${s.tint || '#2a3145'}">${s.art ? `<img loading="lazy" ${cropStyle(s)} src="${src(s)}" alt="">` : ic('Tickets', 33)}</div>`
 }
 function mini(
   s,
@@ -251,7 +251,13 @@ function render() {
   if (p === 'memory' || p === 'edit') toast('')
   if (p === 'memory') setupMemory($('#memoryEditor'))
   if (p === 'edit') attachSuggestions($('#editor'), db.items)
-  window.scrollTo(0, view.y || 0)
+  if (p === 'home') updateIndicator()
+  const target = p === 'home' && view.jumpYear && view.y == null && $('#shows-' + view.jumpYear)
+  if (target) target.scrollIntoView()
+  else window.scrollTo(0, view.y || 0)
+  currentYearSection = p === 'home' ? $('.year-section') : null
+  currentYearSection?.classList.add('current-year')
+  syncHomeYear()
   if (p === 'share' && shareList().length) prepareShare()
   else {
     shareToken++
@@ -260,7 +266,6 @@ function render() {
     shareBlob = null
   }
   if (p === 'storage') refreshStorage()
-  if (p === 'home') updateIndicator()
   if (p === 'me') refreshStorage()
   checkReminders()
 }
@@ -317,7 +322,7 @@ function match(s, q) {
     .includes(q.trim().toLowerCase())
 }
 function filtered(f) {
-  return yearItems().filter(
+  return db.items.filter(
     (s) =>
       (!f.city || s.city === f.city) &&
       (!f.artist || people(s).includes(f.artist)) &&
@@ -349,9 +354,29 @@ function welcome() {
 }
 function home() {
   if (!db.items.length && !db.trash.length && !Object.keys(db.recaps).length) return welcome()
-  let arr = filtered(filters),
-    dense = db.dense,
-    tags = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => filterLabel(k, v))
+  const tags = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => filterLabel(k, v))
+  const groups = new Map()
+  for (const show of filtered(filters)) {
+    const year = yearOf(show)
+    if (!groups.has(year)) groups.set(year, [])
+    groups.get(year).push(show)
+  }
+  // Keep a year explicitly chosen for new entries, even before its first show.
+  if (!tags.length && view.jumpYear && !groups.has(view.jumpYear)) groups.set(view.jumpYear, [])
+  if (!groups.size) groups.set(db.year, [])
+  const grid = (n, glyph, label) => {
+    const active = db.dense === (n === 4)
+    return btn('grid:' + n, ic(glyph, 18), active ? 'on' : '',
+      `aria-label="${esc(LiveMemoI18n.t(label))}" aria-pressed="${active}"`)
+  }
+  return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div>
+    <div class="end"><div class="switch">${grid(2, 'LayoutGrid', 'home.twoColumns')}${grid(4, 'Grid3X3', 'home.compact')}</div>
+    ${icon('search', 'Search', LiveMemoI18n.t('home.search'))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t('home.filter'))}</div></header>
+    <div id="reminderLink">${reminderLink(dueTickets(today()))}</div>
+    ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
+    ${[...groups].sort(([a], [b]) => b - a).map(([year, shows]) => homeYear(year, shows)).join('')}`
+}
+function homeYear(year, arr) {
   const artistCount = unique(arr.flatMap(people)).length
   const showsLabel = LiveMemoI18n.t(arr.length === 1 ? 'home.showOne' : 'home.showMany', { count: arr.length })
   const artistsLabel = LiveMemoI18n.t(artistCount === 1 ? 'home.artistOne' : 'home.artistMany', { count: artistCount })
@@ -359,33 +384,59 @@ function home() {
     'share',
     ic('Share2', 16) + `<span>${LiveMemoI18n.t('home.share')}</span>`,
     'home-share',
-    `aria-label="${esc(LiveMemoI18n.t('home.share'))}" ${arr.some(inTour) ? '' : 'disabled'}`,
+    `aria-label="${esc(LiveMemoI18n.t('home.share'))} · ${year}" ${arr.some(inTour) ? '' : 'disabled'}`,
   )
-  return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', LiveMemoI18n.t("home.search"))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t("home.filter"))}</div></header>
- <div class="hero"><button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t("home.selectYear")}"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small class="home-counts"><span>${showsLabel}</span> <span>${artistsLabel}</span></small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="' + esc(LiveMemoI18n.t('home.twoColumns')) + '"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="' + esc(LiveMemoI18n.t('home.compact')) + '"')}</div></div>
- <div id="reminderLink">${reminderLink(dueTickets(today()))}</div>
- ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
- <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
-   .map((s) => {
-     let name = s.artist
-     return btn(
-       'detail:' + s.id,
-       cover(s) +
-         (dense
-           ? `<small>${md(s.start)} ${esc(s.city)}</small>`
-           : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
-       'card',
-       `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
-     )
-   })
-   .join('')}</div>${!arr.length ? '<p class="empty">' + LiveMemoI18n.t("home.empty") + '</p>' : ''}`
+  return `<section class="year-section" id="shows-${year}" data-year="${year}" aria-label="${year}">
+    <div class="hero">
+      <button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t('home.selectYear')} · ${year}"><i class="year">${year}</i>${ic('ChevronDown', 16)}</button>
+      <small class="home-counts"><span>${showsLabel}</span> <span>${artistsLabel}</span></small>
+      ${makeShare}
+    </div>
+    <div class="wall ${db.dense ? 'dense' : ''}">${cards(arr).reverse().map(homeCard).join('')}</div>
+    ${arr.length ? '' : `<p class="empty">${Object.values(filters).some(Boolean) ? LiveMemoI18n.t('home.empty') : LiveMemoI18n.t('recap.empty', { year })}</p>`}
+  </section>`
+}
+function homeCard(s) {
+  const name = s.artist
+  return btn(
+    'detail:' + s.id,
+    cover(s) +
+      (db.dense
+        ? `<small>${md(s.start)} ${esc(s.city)}</small>`
+        : `<strong class="${name.length > 10 ? 'long' : ''}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
+    'card',
+    `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
+  )
+}
+// Hand off the primary action when the incoming header occupies most of the sticky row.
+// Track the section in the DOM only. Scrolling does not change the saved collection year.
+let currentYearSection
+function syncHomeYear() {
+  if (!currentYearSection) return
+  let section = currentYearSection
+  const header = section.querySelector('.hero')
+  const middle = parseFloat(getComputedStyle(header).top) + header.offsetHeight / 2
+  while (section.nextElementSibling?.matches('.year-section') && section.getBoundingClientRect().bottom <= middle)
+    section = section.nextElementSibling
+  while (section.previousElementSibling?.matches('.year-section') && section.getBoundingClientRect().top > middle)
+    section = section.previousElementSibling
+  if (section === currentYearSection) return
+  currentYearSection.classList.remove('current-year')
+  section.classList.add('current-year')
+  currentYearSection = section
+}
+window.addEventListener('scroll', syncHomeYear, { passive: true })
+window.addEventListener('resize', syncHomeYear)
+function visibleYear() {
+  syncHomeYear()
+  return currentYearSection ? +currentYearSection.dataset.year : db.year
 }
 function filterSheet() {
   let groups = {
     type: [LiveMemoI18n.t('filter.type'), ['演唱会', '音乐节']],
     status: [LiveMemoI18n.t('filter.status'), statuses],
-    city: [LiveMemoI18n.t('filter.city'), unique(yearItems().map((s) => s.city))],
-    artist: [LiveMemoI18n.t('filter.artist'), unique(yearItems().flatMap(people))],
+    city: [LiveMemoI18n.t('filter.city'), unique(db.items.map((s) => s.city))],
+    artist: [LiveMemoI18n.t('filter.artist'), unique(db.items.flatMap(people))],
   }
   let y = modal.open ? modal.scrollTop : 0
   sheet(
@@ -1269,24 +1320,26 @@ document.addEventListener('submit', async (e) => {
 })
 async function chooseYear(y) {
   db.year = y
-  filters = {}
+  if (view.page !== 'home' || !filtered(filters).some(s => yearOf(s) === y)) filters = {}
   if (await save()) {
     const page = ['home', 'recap', 'calendar', 'me'].includes(view.page) ? view.page : 'home'
-    go(page, page === 'recap' ? { rankBy: view.rankBy } : {}, true)
+    const props = page === 'recap' ? { rankBy: view.rankBy } : {}
+    if (page === 'home') props.jumpYear = y
+    go(page, props, true)
   }
 }
-function yearSheet() {
+function yearSheet(current = db.year) {
   let opts = unique([
     ...db.items.map(yearOf),
-    db.year,
+    current,
     new Date().getFullYear(),
-    db.year + 1,
-    db.year - 1,
+    current + 1,
+    current - 1,
   ]).sort((a, b) => b - a)
   sheet(
     LiveMemoI18n.t('home.selectYear'),
     '<div class="choices">' +
-      opts.map((y) => btn('year:' + y, y, 'pill ' + (y === db.year ? 'on' : ''))).join('') +
+      opts.map((y) => btn('year:' + y, y, 'pill ' + (y === current ? 'on' : ''))).join('') +
       '</div><form id="yearForm"><label>' + LiveMemoI18n.t('year.other') + '<input name="y" required type="number" min="1900" max="2199" placeholder="2027"></label><button class="dark">' + LiveMemoI18n.t('year.change') + '</button></form>',
   )
 }
@@ -1296,6 +1349,7 @@ document.addEventListener('click', async (e) => {
   let [a, ...args] = el.dataset.a.split(':'),
     v = args.join(':'),
     s = find(v)
+  const section = el.closest('.year-section')
   switch (a) {
     case 'close':
       modal.close()
@@ -1305,18 +1359,18 @@ document.addEventListener('click', async (e) => {
       break
     case 'home':
       filters = {}
-      go('home')
+      go('home', view.page === 'detail' ? { jumpYear: db.year } : {})
       break
     case 'grid':
       db.dense = v === '4'
       await save()
-      go('home', {}, true)
+      go('home', { jumpYear: view.jumpYear, y: scrollY }, true)
       break
     case 'all':
       filters = {}
       db.dense = true
       await save()
-      go('home')
+      go('home', { jumpYear: db.year })
       break
     case 'search':
       sheet(
@@ -1372,7 +1426,7 @@ document.addEventListener('click', async (e) => {
       datePicker(v)
       break
     case 'years':
-      yearSheet()
+      yearSheet(section ? +section.dataset.year : db.year)
       break
     case 'year':
       await chooseYear(+v)
@@ -1390,7 +1444,7 @@ document.addEventListener('click', async (e) => {
       break
     case 'month':
     case 'calendar':
-      go('calendar', { m: +v || month(today()) }, a === 'month')
+      go('calendar', { year: visibleYear(), m: +v || month(today()) }, a === 'month')
       break
     case 'months':
       sheet(
@@ -1418,8 +1472,10 @@ document.addEventListener('click', async (e) => {
       updateRanking(a, v)
       break
     case 'add':
-    case 'me':
     case 'recap':
+      go(a, { year: visibleYear() })
+      break
+    case 'me':
     case 'paste':
     case 'copy':
       go(a)
@@ -1431,17 +1487,9 @@ document.addEventListener('click', async (e) => {
     case 'single':
       go('share', { ids: [v] })
       break
-    case 'share': {
-      if (view.page === 'home' && Object.values(filters).some(Boolean)) {
-        const ids = filtered(filters)
-          .filter(inTour)
-          .map((s) => s.id)
-        go('share', { ids })
-      } else {
-        go('share')
-      }
+    case 'share':
+      openYearShare(section ? +section.dataset.year : db.year, section ? filters : {})
       break
-    }
     case 'memory':
       go('memory', { id: v })
       break
@@ -1585,7 +1633,7 @@ document.addEventListener('click', async (e) => {
         if (pasteText) {
           review = review.filter((e) => !e.s)
           go('verify', {}, true)
-        } else go('home', {}, true)
+        } else go('home', { jumpYear: db.year }, true)
       }
       break
     }

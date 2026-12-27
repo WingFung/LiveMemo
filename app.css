@@ -164,7 +164,7 @@ small,
   }
 }
 @media (max-width: 389px) {
-  .home-head .home-share {
+  .hero .home-share {
     font-size: 0.76rem;
     padding: 0 9px;
     margin-right: 0;
@@ -174,12 +174,12 @@ small,
   }
 }
 @media (max-width: 359px) {
-  .home-head .home-share {
+  .hero .home-share {
     width: 40px;
     height: 40px;
     border-radius: 50%;
   }
-  .home-head .home-share span {
+  .hero .home-share span {
     display: none;
   }
 }
@@ -229,10 +229,57 @@ header i,
   -webkit-mask: url(logo.svg) center / contain no-repeat;
   mask: url(logo.svg) center / contain no-repeat;
 }
+.year-section {
+  scroll-margin-top: env(safe-area-inset-top, 0px);
+}
+.year-section:not(:last-child) {
+  padding-bottom: 18px;
+}
+/* Let the last year reach the sticky position even with just one row. */
+.year-section + .year-section:last-child {
+  min-height: calc(100dvh - 100px - var(--safe) - env(safe-area-inset-top, 0px));
+}
+.year-section .card {
+  scroll-margin-top: calc(80px + env(safe-area-inset-top, 0px));
+}
 .hero {
-  margin: 10px 0 17px;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  background: var(--bg);
+  padding: 10px 0 12px;
   justify-content: space-between;
   gap: 4px;
+}
+/* Mask only the device inset. Later years must not cover the preceding cards. */
+.home-head::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  pointer-events: none;
+  z-index: 3;
+}
+.hero .home-share {
+  flex: none;
+  margin-right: 0;
+}
+/* Other years keep a one-tap shortcut without competing with the sticky action. */
+.year-section:not(.current-year) .home-share {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.year-section:not(.current-year) .home-share svg {
+  width: 19px;
+  height: 19px;
+}
+.year-section:not(.current-year) .home-share span,
+.year-section:not(.current-year) .home-share:disabled {
+  display: none;
 }
 .year {
   font-size: clamp(2.25rem, 11vw, 3rem);
@@ -246,6 +293,8 @@ header i,
 }
 /* Wrap only between complete counts. Clip the separator when it starts a new line. */
 .home-counts {
+  /* Even two lines fit within the year picker's height during the handoff. */
+  line-height: 1.35;
   display: flex;
   flex-wrap: wrap;
   column-gap: 1.2em;
@@ -261,7 +310,7 @@ header i,
   width: 1.2em;
   text-align: center;
 }
-.hero .switch,
+.home-head .switch,
 .hero .yearpick {
   flex: none;
 }
@@ -826,7 +875,7 @@ select {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .hero {
-    margin: 18px 0 24px;
+    padding-block: 15px;
   }
   .hero small {
     margin-left: 16px;
@@ -839,7 +888,7 @@ select {
     border-radius: 24px;
   }
   .wide {
-    padding-top: 24px;
+    padding-top: calc(24px + env(safe-area-inset-top, 0px));
   }
 }
 @media (min-width: 890px) {
@@ -1486,7 +1535,7 @@ a#download {
   .card .long {
     font-size: 0.75rem;
   }
-  .hero .switch button {
+  .home-head .switch button {
     min-width: 31px;
   }
 }
@@ -1792,6 +1841,23 @@ a#download {
 
 .top:has(.format-open) {
   grid-template-columns: 78px 1fr 78px;
+}
+@media (max-width: 359px) {
+  .top:has(.share-year) {
+    grid-template-columns: 50px 1fr auto;
+  }
+}
+.share-year {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: clamp(.88rem, 4.3vw, 1.05rem);
+}
+.share-year span,
+.share-year svg {
+  color: var(--theme-ink);
 }
 .format-open {
   min-height: 44px;

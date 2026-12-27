@@ -478,6 +478,25 @@ async function formatAction(a, v) {
   }
   render()
 }
+// A share started from the wall or recap always belongs to a single year.
+// Switching years rebuilds the selection from the original filters, never from another year's IDs.
+function openYearShare(year, shareFilters, replace = false) {
+  const props = { year, shareFilters }
+  if (Object.values(shareFilters).some(Boolean))
+    props.ids = filtered(shareFilters).filter(s => yearOf(s) === year && inTour(s)).map(s => s.id)
+  go('share', props, replace)
+}
+function shareYears() {
+  return unique(filtered(view.shareFilters).filter(inTour).map(yearOf)).sort((a, b) => b - a)
+}
+function shareTitle(one) {
+  const title = LiveMemoI18n.t(one ? 'share.singleShare' : 'share.makeShare')
+  if (!view.shareFilters) return title
+  const label = `<span>${db.year}</span> ${title}`
+  if (shareYears().length < 2) return `<span class="share-year">${label}</span>`
+  return btn('shareYears', label + ic('ChevronDown', 15), 'share-year',
+    `aria-label="${title} · ${db.year} · ${LiveMemoI18n.t('home.selectYear')}"`)
+}
 function share() {
   const shows = shareList(),
     best = recommend(shows)
@@ -489,7 +508,7 @@ function share() {
   const formatButton = btn('formatStart', '<b>Aa</b> ' + LiveMemoI18n.t('share.format'), 'format-open')
   const picture = one && singleImage(shows[0])
   const scope = view.ids ? LiveMemoI18n.t('share.custom') : view.past ? LiveMemoI18n.t('share.attended') : LiveMemoI18n.t('share.withTickets')
-  const head = topbar(one ? LiveMemoI18n.t('share.singleShare') : LiveMemoI18n.t('share.makeShare'), shows.length ? formatButton : '')
+  const head = topbar(shareTitle(one), shows.length ? formatButton : '')
   const range = btn(
     'chooseShows',
     ic('Tickets', 17) + scope + ' · ' + shows.length + ' ' + LiveMemoI18n.t(shows.length === 1 ? 'share.showOne' : 'share.showMany') + ic('ChevronDown', 15),
@@ -999,6 +1018,15 @@ async function shareAction(a, v) {
     view.layout = v
     render()
     return
+  }
+  if (a === 'shareYears') {
+    return sheet(LiveMemoI18n.t('home.selectYear'),
+      '<div class="choices">' + shareYears().map(year =>
+        btn('shareYear:' + year, year, 'pill ' + (year === db.year ? 'on' : ''))).join('') + '</div>')
+  }
+  if (a === 'shareYear') {
+    if (+v === db.year) return modal.close()
+    return openYearShare(+v, view.shareFilters, true)
   }
   if (a === 'chooseShows') return chooseShows()
   if (a === 'pickScope') {

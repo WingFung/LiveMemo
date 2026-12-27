@@ -1,5 +1,6 @@
 // Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
 const assert = require('node:assert/strict')
+const checkYears = require('./years.cjs')
 const checkReminders = require('./reminders.cjs')
 const narrowLayout = require('./narrow.cjs')
 const { chromium } = require('playwright')
@@ -103,8 +104,8 @@ async function checkDateField(page, lang) {
 async function checkHome(page, lang) {
   const label = { en: 'Share', ja: 'シェア', ko: '공유', 'zh-CN': '制作分享图', 'zh-TW': '製作分享圖' }[lang]
   await page.evaluate(() => go('home', {}, true))
-  const share = page.locator('.home-head .home-share')
-  assert.equal(await share.getAttribute('aria-label'), label)
+  const share = page.locator('.hero .home-share')
+  assert.equal(await share.getAttribute('aria-label'), label + ' · ' + await page.innerText('.year'))
   assert.equal(await share.locator('span').textContent(), label)
   const counts = await page.locator('.home-counts span').allTextContents()
   assert.equal(counts[1], { en: '1 artist', ja: '出演1組', ko: '출연 1팀', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
@@ -138,7 +139,7 @@ async function checkHome(page, lang) {
       const errors = []
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       const brand = bounds('.home-head .brand')
-      const button = bounds('.home-head .home-share')
+      const button = bounds('.home-head .switch')
       if (brand.right > button.left || brand.height > 30) errors.push('brand')
       if (bounds('.home-head .icon:last-child').right > innerWidth) errors.push('filter')
       if ((bounds('.home-share span').width > 0) !== (innerWidth >= 360)) errors.push('label')
@@ -150,7 +151,8 @@ async function checkHome(page, lang) {
         spans.forEach((el, i) => { el.textContent = originals[i].replace(/\d+/, size) })
         if (spans.some(el => el.getBoundingClientRect().right > container.getBoundingClientRect().right + 1))
           errors.push('clipped count ' + size)
-        if (bounds('.hero .switch').right > innerWidth) errors.push('view switch')
+        if (bounds('.hero .home-share').right > innerWidth || bounds('.hero .home-share').left < container.getBoundingClientRect().right)
+          errors.push('year share')
       }
       spans.forEach((el, i) => { el.textContent = originals[i] })
       return errors
@@ -169,6 +171,7 @@ async function run() {
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
+    await checkYears(browser, url)
     await checkReminders(browser, url)
     for (const [locale, expected] of Object.entries({
       'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko', 'fr-FR': 'en',

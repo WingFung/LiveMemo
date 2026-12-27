@@ -19,8 +19,8 @@ window.addEventListener('appinstalled', () => {
 function updateIndicator() {
   const old = $('#network')
   old?.remove()
-  if (!navigator.onLine && $('.hero'))
-    $('.hero').insertAdjacentHTML(
+  if (!navigator.onLine && $('.home-head'))
+    $('.home-head').insertAdjacentHTML(
       'afterend',
       btn(
         'storage',
