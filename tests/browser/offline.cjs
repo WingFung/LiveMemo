@@ -1,5 +1,6 @@
 // Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
 const assert = require('node:assert/strict')
+const checkReminders = require('./reminders.cjs')
 const narrowLayout = require('./narrow.cjs')
 const { chromium } = require('playwright')
 const { createServer } = require('node:http')
@@ -168,6 +169,7 @@ async function run() {
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
+    await checkReminders(browser, url)
     for (const [locale, expected] of Object.entries({
       'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko', 'fr-FR': 'en',
     })) {

@@ -124,6 +124,7 @@ async function start() {
     history.replaceState(view, '')
     render()
     initOffline()
+    initReminders()
   } catch (error) {
     console.error(error)
     app.innerHTML =

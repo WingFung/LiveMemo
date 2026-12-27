@@ -3129,3 +3129,228 @@ dialog .choices:empty:has(+ .poster-actions) {
     gap: 8px;
   }
 }
+
+/* Ticket reminders */
+.reminder-link {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  gap: 8px;
+  color: var(--theme-ink);
+  background: var(--tint);
+  font-size: .9rem;
+}
+dialog.reminder-dialog {
+  margin: auto;
+  border-radius: 24px;
+  width: min(92vw, 420px);
+  padding: 0 14px 14px;
+  background: #f1f2f0;
+}
+.reminder-dialog::backdrop {
+  background: #0a101db3;
+}
+.reminder-dialog header {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  z-index: 1;
+  padding-left: 6px;
+  margin-right: -6px;
+  min-height: 60px;
+}
+.reminder-dialog h2 {
+  margin: 0;
+  outline: none;
+}
+.reminder-dialog h3 {
+  margin: 0 6px 10px;
+  font-size: .9rem;
+  color: var(--theme-ink);
+}
+.reminder-ticket {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ticket-more {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 5px;
+  margin: 6px 0 -6px;
+  font-size: .9rem;
+  color: var(--theme-ink);
+}
+.ticket-more b {
+  text-align: left;
+  color: var(--ink);
+}
+.ticket-detail {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: .9rem;
+  outline-offset: -3px;
+}
+.ticket-top {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  min-height: 130px;
+  background: linear-gradient(118deg, #151924, #29334b);
+  color: #e6e9ef;
+}
+.ticket-top .waves {
+  z-index: -1;
+  opacity: .2;
+  width: 65%;
+}
+.ticket-top .cover {
+  width: 26%;
+  aspect-ratio: 3/4;
+  border-radius: 7px;
+  flex: none;
+}
+.ticket-top small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--glow);
+  font-weight: 600;
+}
+.ticket-top strong {
+  display: block;
+  margin: 9px 0 3px;
+  color: white;
+  font-size: 1.3rem;
+  line-height: 1.22;
+}
+.ticket-info {
+  display: grid;
+  gap: 7px;
+  padding: 16px;
+  position: relative;
+}
+.ticket-info svg {
+  color: var(--theme-ink);
+}
+.ticket-info .flex:first-child {
+  font-weight: 600;
+}
+.ticket-info::before,
+.ticket-info::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f1f2f0;
+}
+.ticket-info::before { left: -8px }
+.ticket-info::after { right: -8px }
+.ticket-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 8px;
+  padding: 12px 0 14px;
+  margin: 0 14px;
+  border-top: 1px dashed #c4c8cd;
+}
+.ticket-actions .plain,
+.ticket-actions select {
+  margin: 0;
+  min-height: 46px;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 6px;
+}
+.ticket-actions div {
+  position: relative;
+  min-width: 0;
+  color: var(--on-theme);
+}
+.ticket-actions select {
+  background: var(--theme);
+  height: 100%;
+  text-align: center;
+  text-align-last: center;
+  padding-right: 24px;
+  cursor: pointer;
+}
+.ticket-actions svg {
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 8px);
+  pointer-events: none;
+}
+@media (max-width: 359px) {
+  .ticket-actions .plain { font-size: .875rem }
+  .ticket-actions { margin: 0 8px }
+  .ticket-top { padding: 14px 12px; gap: 8px }
+}
+
+/* Status checks in My collection */
+.ticket-tools .pill {
+  background: var(--tint);
+  color: var(--theme-ink);
+  font-weight: 600;
+  padding: 9px 12px;
+}
+.ticket-tools .pill:last-child {
+  background: none;
+  color: var(--muted);
+  margin-left: auto;
+}
+#ticketReview h3 {
+  margin: 22px 0 4px;
+  font-size: .93rem;
+}
+.ticket-row {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.ticket-row label {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 44px;
+  margin: 0 0 0 -10px;
+  flex: none;
+}
+.ticket-row input {
+  margin: 0;
+}
+.ticket-row .mini {
+  border: 0;
+  gap: 10px;
+}
+.ticket-row .cover {
+  width: 46px;
+}
+#ticketReview .review-footer {
+  position: fixed;
+  z-index: 2;
+  bottom: 0;
+  width: min(100%, 570px);
+  left: 0;
+  right: 0;
+  margin: auto;
+  padding: 12px var(--pad) calc(12px + var(--safe));
+  background: white;
+  border-top: 1px solid var(--line);
+}
+#ticketReview .review-footer .primary {
+  width: 54%;
+}

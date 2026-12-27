@@ -67,6 +67,8 @@ function historyReason(reason) {
     const layout = { 海报墙: 'wall', 票根: 'tickets', 年表: 'journal' }[alias[1]]
     return LiveMemoI18n.t('alias.history', { name: LiveMemoI18n.t('share.layout.' + layout + '.name') })
   }
+  const status = reason.match(/^批量修改 (\d+) 场演出状态$/)
+  if (status) return LiveMemoI18n.t('history.reason.status', { count: status[1] })
   const batch = reason.match(/^批量导入 (\d+) 场$/)
   const named = reason.match(/^(添加|修改|删除|现场回忆) · (.*)$/)
   const action = named ? named[1] : reason

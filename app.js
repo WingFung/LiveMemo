@@ -243,7 +243,7 @@ function render() {
     share,
     labels,
     copy: () => topbar(LiveMemoI18n.t('add.copy')) + list(db.items, 'clone'),
-    collection: () => topbar(view.next ? LiveMemoI18n.t('me.upcoming') : view.todo ? LiveMemoI18n.t('me.review') : esc(view.title)) + list(collection(view)),
+    collection: () => view.todo ? reviewCollection() : topbar(view.next ? LiveMemoI18n.t('me.upcoming') : esc(view.title)) + list(collection(view)),
   }[p]()
   app.innerHTML =
     `<main class="${p === 'home' ? 'wide' : p === 'detail' ? 'detail' : ''}">${body}</main>` +
@@ -262,6 +262,7 @@ function render() {
   if (p === 'storage') refreshStorage()
   if (p === 'home') updateIndicator()
   if (p === 'me') refreshStorage()
+  checkReminders()
 }
 function sheet(t, html) {
   modal.className = ''
@@ -362,6 +363,7 @@ function home() {
   )
   return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div><div class="end">${makeShare}${icon('search', 'Search', LiveMemoI18n.t("home.search"))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t("home.filter"))}</div></header>
  <div class="hero"><button data-a="years" class="yearpick" aria-label="${LiveMemoI18n.t("home.selectYear")}"><i class="year">${db.year}</i>${ic('ChevronDown', 16)}</button><small class="home-counts"><span>${showsLabel}</span> <span>${artistsLabel}</span></small><div class="switch">${btn('grid:2', ic('LayoutGrid', 18), dense ? '' : 'on', 'aria-label="' + esc(LiveMemoI18n.t('home.twoColumns')) + '"')}${btn('grid:4', ic('Grid3X3', 18), dense ? 'on' : '', 'aria-label="' + esc(LiveMemoI18n.t('home.compact')) + '"')}</div></div>
+ <div id="reminderLink">${reminderLink(dueTickets(today()))}</div>
  ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
  <div class="wall ${dense ? 'dense' : ''}">${cards(arr)
    .map((s) => {
@@ -626,7 +628,7 @@ function me() {
   return (
     head(LiveMemoI18n.t('me.title')) +
     `<button type="button" data-a="name" class="flex profile" aria-label="${esc(LiveMemoI18n.t('me.editName', { name: displayName }))}"><span class="avatar">${esc([...displayName][0] || LiveMemoI18n.t('me.avatar'))}</span><span class="grow"><strong>${esc(displayName)}</strong><small>${db.year}　 /　 ${meCount('me.showsCount', count)}</small></span>${ic('Pencil', 19)}</button>
- ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', cards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', collection({ todo: true }).length))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
+ ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', cards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', reviewCount()))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
  <h2>${LiveMemoI18n.t('me.data')}</h2>${row('backup', 'FileArchive', LiveMemoI18n.t('me.backup'))}${row('storage', 'HardDrive', LiveMemoI18n.t('me.storage'), offlineText())}${row('timeline', 'History', LiveMemoI18n.t('me.history'), meCount('me.recordCount', ledger.history.length))}${row('trash', 'Trash2', LiveMemoI18n.t('me.trash'), meCount('me.showCount', db.trash.length))}
  <h2>${LiveMemoI18n.t('me.app')}</h2>${row('languages', 'Globe', LiveMemoI18n.t('settings.language'), LiveMemoI18n.languages[LiveMemoI18n.getLocale()])}${row('themes', 'Palette', LiveMemoI18n.t('me.theme'), LiveMemoI18n.t('theme.' + currentTheme()))}${row('install', 'Smartphone', LiveMemoI18n.t('me.install'), 'LiveMemo ' + CACHE_ID.replace('lm-offline-', ''))}<p class="notice">${LiveMemoI18n.t('me.notice')}</p>`
   )
@@ -1220,6 +1222,8 @@ document.addEventListener('input', (e) => {
   }
 })
 document.addEventListener('change', async (e) => {
+  if (e.target.matches('[data-ticket]')) return updateTickets([e.target.dataset.ticket], e.target.value)
+  if (e.target.matches('.ticket-pick')) syncTicketSelection()
   if (e.target.id === 'upload' || e.target.id === 'photos') {
     const f = e.target
     const form = f.form
@@ -1339,6 +1343,24 @@ document.addEventListener('click', async (e) => {
       filters = a === 'clear' ? {} : pending
       go('home', {}, true)
       break
+    case 'reminders':
+      showReminders()
+      break
+    case 'todo':
+      go('collection', { todo: true, reviewTab: v || (dueTickets(today()).length ? 'status' : 'venue') })
+      break
+    case 'reviewTab':
+      go('collection', { todo: true, reviewTab: v, ticketIds: view.ticketIds }, true)
+      break
+    case 'pickTickets':
+      syncTicketSelection(v)
+      break
+    case 'batchStatus':
+      batchStatusSheet()
+      break
+    case 'applyStatus':
+      await updateTickets(view.ticketIds, $('#ticketStatus').value)
+      break
     case 'detail':
       db.year = yearOf(s)
       go('detail', { id: v })
@@ -1361,7 +1383,6 @@ document.addEventListener('click', async (e) => {
     case 'artist':
     case 'city':
     case 'next':
-    case 'todo':
       go('collection', {
         title: v,
         [a]: v || true,

@@ -65,6 +65,7 @@ test('history labels translate without changing record names or unknown data', (
   assert.equal(reason('添加 · 演出 <A>'), 'Add · 演出 <A>')
   assert.equal(reason('现场回忆 · 演出 <A>'), 'Show memories · 演出 <A>')
   assert.equal(reason('批量导入 2 场'), 'Import 2 shows')
+  assert.equal(reason('批量修改 2 场演出状态'), 'Update status for 2 shows')
   assert.equal(reason('自定义原因'), '自定义原因')
   assert.equal(reason(null), null)
   const labels = ['添加 · X', '修改 · X', '删除 · X', '现场回忆 · X', '修改用户名', '修改应用主题色', '从备份恢复', '回退历史版本', '恢复演出', '移出回收站', '修改单场分享设置', '添加演出海报', '修改分享风格', '修改分享排版', '修改分享设置', '编辑海报墙', '保存年度回顾', '批量导入 2 场']
