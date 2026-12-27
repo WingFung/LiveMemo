@@ -250,15 +250,7 @@ function render() {
     (full ? nav(p) : '')
   if (p === 'memory' || p === 'edit') toast('')
   if (p === 'memory') setupMemory($('#memoryEditor'))
-  if (p === 'edit') {
-    attachSuggestions($('#editor'), db.items);
-    $('#editor').querySelectorAll('.date-control input').forEach((input) => {
-      const sync = () => { input.parentElement.dataset.empty = input.value ? 'false' : 'true'; };
-      input.addEventListener('input', sync);
-      input.addEventListener('change', sync);
-      sync();
-    });
-  }
+  if (p === 'edit') attachSuggestions($('#editor'), db.items)
   window.scrollTo(0, view.y || 0)
   if (p === 'share' && shareList().length) prepareShare()
   else {
@@ -681,12 +673,117 @@ function add() {
   )
 }
 
-const field = (label, k, v = '', attr = '') => {
-  const isDate = attr.includes('type="date"');
-  const input = `<input name="${k}" value="${esc(v)}" ${attr}${isDate ? ` lang="${esc(LiveMemoI18n.getLocale())}"` : ''}>`;
-  const control = isDate ? `<span class="date-control" data-empty="${v ? 'false' : 'true'}" data-placeholder="${esc(LiveMemoI18n.t('date.placeholder'))}">${input}</span>` : input;
-  return `<label>${label}${control}</label>`;
+const field = (label, k, v = '', attr = '') =>
+  `<label>${label}<input name="${k}" value="${esc(v)}" ${attr}></label>`
+
+// Store ISO dates in the form. The visible field never depends on the device's date control.
+function dateText(value) {
+  if (!value) return LiveMemoI18n.t('date.placeholder')
+  const [year, month, day] = value.split('-')
+  switch (LiveMemoI18n.getLocale()) {
+    case 'en': return [month, day, year].join('/')
+    case 'ko': return [year, month, day].join('. ')
+    default: return [year, month, day].join('/')
+  }
 }
+function dateField(key, value, disabled = false) {
+  return `<div class="date-field">
+    <label for="pick-${key}" id="label-${key}">${LiveMemoI18n.t('edit.' + key)}</label>
+    <input type="hidden" name="${key}" value="${esc(value)}">
+    <button type="button" class="date-control" id="pick-${key}" data-a="pickDate:${key}"
+      aria-haspopup="dialog" aria-labelledby="label-${key} value-${key}" ${disabled ? 'disabled' : ''}>
+      <span id="value-${key}">${esc(dateText(value))}</span>${ic('CalendarDays', 17)}
+    </button></div>`
+}
+function datePicker(key) {
+  const form = $('#editor')
+  const { start, end } = form.elements
+  const input = form.elements[key]
+  const isEnd = key === 'end'
+  const min = isEnd ? start.value : '1900-01-01'
+  let max = '2199-12-31'
+  if (isEnd) {
+    const limit = new Date(Date.parse(min) + 365 * 86400000).toISOString().slice(0, 10)
+    if (limit < max) max = limit
+  }
+  const now = today()
+  const initial = input.value || (isEnd ? start.value : db.year + now.slice(4))
+  const months = LiveMemoI18n.t('calendar.monthNames').split('|')
+  const weekdays = LiveMemoI18n.t('calendar.weekdays').split('|')
+  const option = (v, label) => `<option value="${v}">${label}</option>`
+  const minMonth = min.slice(0, 7), maxMonth = max.slice(0, 7)
+  const first = +min.slice(0, 4), last = +max.slice(0, 4)
+  const years = Array.from({ length: last - first + 1 }, (_, i) => option(first + i, first + i))
+  sheet(LiveMemoI18n.t('edit.' + key), `<div class="date-picker">
+    <div class="date-nav">
+      <button type="button" class="icon" aria-label="${LiveMemoI18n.t('calendar.previous')}">${ic('ChevronLeft')}</button>
+      <select aria-label="${LiveMemoI18n.t('home.selectYear')}">${years.join('')}</select>
+      <select aria-label="${LiveMemoI18n.t('calendar.chooseMonth')}">${months.map((m, i) => option(i + 1, m)).join('')}</select>
+      <button type="button" class="icon" aria-label="${LiveMemoI18n.t('calendar.next')}">${ic('ChevronRight')}</button>
+    </div>
+    <div class="cal" aria-live="polite"></div>
+    <div class="between">
+      <button type="button" class="pill" data-date="">${LiveMemoI18n.t('filter.clear')}</button>
+      <button type="button" class="pill" data-date="${now}" ${now < min || now > max ? 'disabled' : ''}>${LiveMemoI18n.t('date.today')}</button>
+    </div></div>`)
+  const picker = $('.date-picker')
+  const [year, month] = picker.querySelectorAll('select')
+  const [prev, next] = picker.querySelectorAll('.date-nav button')
+  const calendar = picker.querySelector('.cal')
+  const formatter = new Intl.DateTimeFormat(LiveMemoI18n.getLocale(), { dateStyle: 'full', timeZone: 'UTC' })
+  function draw(y, m) {
+    const date = new Date(Date.UTC(y, m - 1, 1))
+    const cursor = date.toISOString().slice(0, 7)
+    const ym = cursor < minMonth ? minMonth : cursor > maxMonth ? maxMonth : cursor
+    year.value = ym.slice(0, 4)
+    month.value = String(+ym.slice(5))
+    prev.disabled = ym === minMonth
+    next.disabled = ym === maxMonth
+    for (const item of month.options) {
+      const prefix = year.value + '-' + pad(item.value)
+      item.disabled = prefix < minMonth || prefix > maxMonth
+    }
+    const offset = (new Date(ym + '-01').getUTCDay() + 6) % 7
+    const days = new Date(Date.UTC(+year.value, +month.value, 0)).getUTCDate()
+    let html = weekdays.map(day => `<small>${day}</small>`).join('')
+    for (let day = 1; day <= days; day++) {
+      const iso = ym + '-' + pad(day)
+      html += `<button type="button" data-date="${iso}" aria-label="${formatter.format(new Date(iso))}"
+        aria-pressed="${iso === input.value}" ${iso === now ? 'aria-current="date"' : ''}
+        ${day === 1 ? 'style="grid-column:' + (offset + 1) + '"' : ''}
+        ${iso < min || iso > max ? 'disabled' : ''}>${day}</button>`
+    }
+    calendar.innerHTML = html
+  }
+  year.onchange = month.onchange = () => draw(+year.value, +month.value)
+  prev.onclick = () => draw(+year.value, +month.value - 1)
+  next.onclick = () => draw(+year.value, +month.value + 1)
+  function setDate(target, value) {
+    target.value = value
+    $('#value-' + target.name).textContent = dateText(value)
+  }
+  picker.onclick = event => {
+    const button = event.target.closest('[data-date]')
+    if (!button || button.disabled) return
+    const value = button.dataset.date
+    if (value !== input.value) {
+      setDate(input, value)
+      if (!isEnd) {
+        // An end date only belongs to the start date it was explicitly picked for.
+        if (end) {
+          setDate(end, '')
+          $('#pick-end').disabled = !value
+        }
+        if (value && !find(draft.id) && (!draft.status || view.index != null))
+          form.elements.status.value = value <= now ? '已参加' : '已购票'
+      }
+    }
+    modal.close()
+    $('#pick-' + key).focus({ preventScroll: true })
+  }
+  draw(+initial.slice(0, 4), +initial.slice(5, 7))
+}
+
 const blank = () => ({
   id: 'n' + uid(),
   artist: '',
@@ -719,7 +816,6 @@ function edit() {
   const locationFields =
     field(LiveMemoI18n.t('edit.city'), 'city', s.city, 'required maxlength="40" placeholder="' + esc(LiveMemoI18n.t('edit.cityHint')) + '"') +
     field(LiveMemoI18n.t('edit.venue'), 'venue', s.venue, 'placeholder="' + esc(LiveMemoI18n.t('edit.venueHint')) + '"')
-  let attr = 'type="date" min="1900-01-01" max="2199-12-31"'
   return (
     saveHeader(
       source ? LiveMemoI18n.t('edit.review') : exists ? LiveMemoI18n.t('edit.edit') : LiveMemoI18n.t('edit.add'),
@@ -733,7 +829,7 @@ function edit() {
  <label><span id="who">${festival ? LiveMemoI18n.t('edit.festivalName') : LiveMemoI18n.t('edit.artist')}</span><input required name="artist" placeholder="${festival ? LiveMemoI18n.t('edit.festivalHint') : LiveMemoI18n.t('edit.artistHint')}" maxlength="100" value="${esc(s.artist)}"></label>
  <div id="concert" ${festival ? 'hidden' : ''}>${field(LiveMemoI18n.t('edit.title'), 'title', s.title, 'maxlength="200"')}${field(LiveMemoI18n.t('edit.short'), 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field(LiveMemoI18n.t('edit.picks'), 'picks', s.picks?.join('、'))}</div>
- <div class="pair">${field(LiveMemoI18n.t('edit.start'), 'start', s.start, attr + ' required')}${exists ? '' : field(LiveMemoI18n.t('edit.end'), 'end', s.end, attr)}</div>
+ <div class="pair">${dateField('start', s.start)}${exists ? '' : dateField('end', s.start && s.end > s.start ? s.end : '', !s.start)}</div>
  <div class="pair show-status"><label>${LiveMemoI18n.t('edit.status')}<select name="status">${statuses.map((t) => `<option value="${esc(t)}" ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${esc(filterLabel('status', t))}</option>`).join('')}</select></label><label>${LiveMemoI18n.t('edit.slot')}<input name="slot" value="${esc(slotLabel(s.slot) || '')}" placeholder="${LiveMemoI18n.t('edit.slotHint')}"></label>
  </div>
  ${source ? '' : locationFields}
@@ -773,7 +869,13 @@ async function saveEdit(f, scope = '') {
     status: v.status,
   }
   if (!s.artist || !s.city) return toast(LiveMemoI18n.t('edit.required'))
-  if (s.end < s.start || Date.parse(s.end) - Date.parse(s.start) > 365 * 86400000)
+  if (!s.start) {
+    $('#pick-start').focus()
+    return toast(LiveMemoI18n.t('date.required'))
+  }
+  const duration = Date.parse(s.end) - Date.parse(s.start)
+  if (s.start < '1900-01-01' || s.end > '2199-12-31' ||
+      !Number.isFinite(duration) || duration < 0 || duration > 365 * 86400000)
     return toast(LiveMemoI18n.t('edit.dateLimit'))
   let parts = separate(s)
   if (!scope && parts.length > 7)
@@ -1104,12 +1206,6 @@ document.addEventListener('input', (e) => {
     pasteText = el.value
     $('#lineCount').textContent = lineCount(pasteText)
   }
-  if (el.name === 'start') {
-    if (!find(draft.id) && (!draft.status || view.index != null))
-      el.form.elements.status.value = el.value <= today() ? '已参加' : '已购票'
-    let end = el.form.elements.end
-    if (end && (!end.value || end.value < el.value || end.value === draft.start)) end.value = el.value
-  }
   if (el.classList.contains('crop')) {
     draft.crop = { x: 50, y: 50, z: 1, ...draft.crop, [el.dataset.k]: +el.value }
     paintCrop()
@@ -1248,6 +1344,9 @@ document.addEventListener('click', async (e) => {
       break
     case 'switchday':
       go('detail', { id: v }, true)
+      break
+    case 'pickDate':
+      datePicker(v)
       break
     case 'years':
       yearSheet()

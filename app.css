@@ -676,41 +676,77 @@ select {
 .pair label {
   margin: 0;
 }
-.pair input[type='date'] {
-  position: relative;
+.date-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.date-control {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 4px;
+  justify-content: space-between;
+  text-align: left;
   height: 49px;
-  line-height: normal;
-  text-align: center;
+  margin-top: 6px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  outline-color: var(--theme-ink);
+  scroll-margin-top: calc(78px + env(safe-area-inset-top));
 }
-.pair input::-webkit-date-and-time-value {
-  width: 100%;
-  margin: 0;
-  text-align: center;
+.date-control svg,
+.date-field input[value=''] + .date-control {
+  color: var(--muted);
 }
-.pair input::-webkit-datetime-edit {
-  display: flex;
+.date-control:disabled {
+  opacity: 1;
+  background: var(--soft);
+}
+@media (max-width: 365px) {
+  .date-control svg {
+    display: none;
+  }
+}
+.date-nav {
+  display: grid;
+  grid-template-columns: 40px minmax(82px, 1fr) minmax(0, 1.6fr) 40px;
   align-items: center;
-  justify-content: center;
-  padding: 0;
+  gap: 4px;
 }
-/* Keep the picker clickable without shifting the date off center. */
-.pair input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset-inline-end: 0;
+.date-nav button {
+  width: 40px;
+}
+.date-nav select {
   margin: 0;
-  padding: 12px 6px;
+  min-height: 44px;
+  padding: 8px 26px 8px 10px;
+  background-position: right 6px center;
 }
 @media (max-width: 359px) {
-  .pair input::-webkit-calendar-picker-indicator {
-    width: 14px;
-    height: 14px;
-    padding-inline: 4px;
+  .date-nav {
+    margin-inline: -8px;
   }
+}
+.date-picker .cal {
+  row-gap: 3px;
+}
+.date-picker .cal button {
+  width: min(100%, 44px);
+  font-variant-numeric: tabular-nums;
+}
+.date-picker [aria-current='date'] {
+  box-shadow: inset 0 0 0 1px var(--theme);
+  color: var(--theme-ink);
+}
+.date-picker [aria-pressed='true'] {
+  background: var(--theme);
+  color: var(--on-theme);
+  font-weight: 600;
 }
 .choices {
   display: grid;
@@ -1137,9 +1173,6 @@ dialog .controls {
 }
 #results {
   padding-bottom: 24px;
-}
-input[type='date'] {
-  -webkit-appearance: none;
 }
 .stats .row small {
   font-size: inherit;
@@ -3035,20 +3068,6 @@ dialog .choices:empty:has(+ .poster-actions) {
 #posterSearch .notice {
   margin: 12px 0;
 }
-/* Localized empty hint while the native date control is not being edited. */
-.date-control { display: block; position: relative; }
-.date-control[data-empty="true"]:not(:focus-within)::after {
-  content: attr(data-placeholder);
-  position: absolute;
-  left: 12px;
-  top: calc(50% + 4px);
-  transform: translateY(-50%);
-  color: var(--muted);
-  font-size: 1rem;
-  pointer-events: none;
-}
-.date-control[data-empty="true"]:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
-
 /* Leave room for longer captions without shrinking the swatches. */
 :is(:lang(en), :lang(ja), :lang(ko)) .wall-color {
   grid-template-columns: 4.4em repeat(6, minmax(0, 1fr)) auto;

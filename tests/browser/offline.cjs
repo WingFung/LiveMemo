@@ -16,6 +16,76 @@ const server = createServer((req, res) => {
   res.end(readFileSync(join(root, file)))
 })
 const labels = { 'zh-CN': '现场', 'zh-TW': '現場', en: 'Shows', ja: 'ライブ', ko: '공연' }
+async function pickDate(page, key, iso) {
+  await page.click('#pick-' + key)
+  const selects = page.locator('dialog .date-nav select')
+  await selects.nth(0).selectOption(iso.slice(0, 4))
+  await selects.nth(1).selectOption(String(+iso.slice(5, 7)))
+  await page.click('dialog .cal [data-date="' + iso + '"]')
+  assert.equal(await page.inputValue('[name=' + key + ']'), iso)
+}
+async function checkDateField(page, lang) {
+  const [placeholder, selected, monday, today] = {
+    en: ['MM/DD/YYYY', '02/29/2028', 'Mon', 'Today'],
+    ko: ['연. 월. 일', '2028. 02. 29', '월', '오늘'],
+    ja: ['年/月/日', '2028/02/29', '月', '今日'],
+    'zh-CN': ['年/月/日', '2028/02/29', '一', '今天'],
+    'zh-TW': ['年/月/日', '2028/02/29', '一', '今天'],
+  }[lang]
+  await page.setViewportSize({width:320,height:680})
+  await page.click('[data-a=manual]')
+  const start = page.locator('#pick-start')
+  const end = page.locator('#pick-end')
+  const checkPosition = async text => {
+    assert.equal(await start.innerText(), text)
+    for (const focus of [false, true]) {
+      if (focus) await start.focus()
+      else await start.blur()
+      const geometry = await start.evaluate(button => {
+        const box = button.getBoundingClientRect()
+        const label = button.querySelector('span').getBoundingClientRect()
+        return [label.left - box.left, label.top + label.height / 2 - box.top - box.height / 2, box.right - label.right]
+      })
+      assert.ok(geometry[0] === 13 && Math.abs(geometry[1]) <= 1 && geometry[2] >= 0, lang + ' ' + geometry)
+    }
+  }
+  await checkPosition(placeholder)
+  assert.ok(await end.isDisabled())
+  await pickDate(page, 'start', '2028-02-29')
+  await checkPosition(selected)
+  assert.equal(await page.inputValue('[name=end]'), '')
+  await end.click()
+  assert.equal(await page.locator('.date-picker small').first().innerText(), monday)
+  assert.equal(await page.locator('.date-picker .pill').last().innerText(), today)
+  assert.ok(await page.isDisabled('.cal [data-date="2028-02-28"]'))
+  await page.click('.date-nav button:last-child')
+  await page.click('.cal [data-date="2028-03-01"]')
+  assert.equal(await page.inputValue('[name=end]'), '2028-03-01')
+  await pickDate(page, 'start', '2028-02-28')
+  assert.equal(await page.inputValue('[name=end]'), '')
+  await start.click()
+  await page.click('[data-date=""]')
+  assert.ok(await end.isDisabled())
+  await checkPosition(placeholder)
+  await page.fill('[name=artist]', 'Solo')
+  await page.fill('[name=city]', 'Tokyo')
+  await page.click('#editor button.primary')
+  assert.equal(await page.innerText('#toast'), await page.evaluate(() => LiveMemoI18n.t('date.required')))
+  assert.equal(await page.evaluate(() => db.items.length), 0)
+  await pickDate(page, 'start', '2028-02-29')
+  await page.click('#editor button.primary')
+  await page.waitForSelector('main.detail')
+  assert.deepEqual(await page.evaluate(() => db.items.map(s => s.start)), ['2028-02-29'])
+  await page.locator('[data-a^="edit:"]').first().click()
+  assert.equal(await end.count(), 0)
+  await checkPosition(selected)
+  await pickDate(page, 'start', '2028-03-01')
+  await page.click('#editor button.primary')
+  await page.waitForSelector('main.detail')
+  await page.reload()
+  await page.waitForSelector('nav')
+  assert.deepEqual(await page.evaluate(() => db.items.map(s => [s.start, s.end])), [['2028-03-01', '2028-03-01']])
+}
 async function checkHome(page, lang) {
   const label = { en: 'Share', ja: 'シェア', ko: '공유', 'zh-CN': '制作分享图', 'zh-TW': '製作分享圖' }[lang]
   await page.evaluate(() => go('home', {}, true))
@@ -100,8 +170,9 @@ async function run() {
         assert.equal(await tab.getAttribute('nav [data-a=home]', 'aria-label'), labels[expected])
         assert.equal(await tab.evaluate(() => localStorage.getItem('livememo.locale')), null)
       }
+      await checkDateField(tab, expected)
       await fresh.close()
-      console.log(locale, '→', expected, 'first visit and offline reload passed')
+      console.log(locale, '→', expected, 'first visit, offline reload and date controls passed')
     }
     const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 375, height: 760 } })
     const errors = []
@@ -199,8 +270,8 @@ async function run() {
         await page.fill('[name=artist]','Echo <Live>')
         await page.fill('[name=city]','Tokyo')
         const year = await page.evaluate(() => db.year)
-        await page.fill('[name=start]',year + '-01-01')
-        await page.fill('[name=end]',year + '-01-02')
+        await pickDate(page, 'start', year + '-01-01')
+        await pickDate(page, 'end', year + '-01-02')
         await page.click('#editor button.primary')
         await page.waitForSelector('.daytabs')
       }
