@@ -1032,7 +1032,7 @@ const cityNames = [
   ['香港', '中国香港', '中國香港', 'Hong Kong', 'HongKong', 'HK'],
   ['澳门', '澳門', 'Macau', 'Macao'],
   ['首爾', '韩国首尔', '韓國首爾', '首尔', 'Seoul', '서울'],
-  ['釜山', 'Busan'],
+  ['釜山', 'Busan', '부산'],
   ['仁川', 'Incheon'],
   ['高陽', '高阳', 'Goyang'],
   ['台北', '臺北', 'Taipei'],

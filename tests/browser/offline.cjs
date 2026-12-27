@@ -15,15 +15,15 @@ const server = createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.end(readFileSync(join(root, file)))
 })
-const labels = { 'zh-CN': '现场', 'zh-TW': '現場', en: 'Shows', ja: 'ライブ' }
+const labels = { 'zh-CN': '现场', 'zh-TW': '現場', en: 'Shows', ja: 'ライブ', ko: '공연' }
 async function checkHome(page, lang) {
-  const label = { en: 'Share', ja: 'シェア', 'zh-CN': '制作分享图', 'zh-TW': '製作分享圖' }[lang]
+  const label = { en: 'Share', ja: 'シェア', ko: '공유', 'zh-CN': '制作分享图', 'zh-TW': '製作分享圖' }[lang]
   await page.evaluate(() => go('home', {}, true))
   const share = page.locator('.home-head .home-share')
   assert.equal(await share.getAttribute('aria-label'), label)
   assert.equal(await share.locator('span').textContent(), label)
   const counts = await page.locator('.home-counts span').allTextContents()
-  assert.equal(counts[1], { en: '1 artist', ja: '1組のアーティスト', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
+  assert.equal(counts[1], { en: '1 artist', ja: '1組のアーティスト', ko: '아티스트 1팀', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
   // Exercise a festival lineup overlapping a two-day run without saving test data.
   if (lang === 'en') {
     const results = await page.evaluate(() => {
@@ -86,7 +86,7 @@ async function run() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     for (const [locale, expected] of Object.entries({
-      'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'en',
+      'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko', 'fr-FR': 'en',
     })) {
       const fresh = await browser.newContext({ locale })
       const tab = await fresh.newPage()
@@ -154,7 +154,8 @@ async function run() {
     await check('zh-CN')
     await page.reload()
     // Traverse every ordered pair, including switches back into the default language.
-    const route = ['zh-CN','en','ja','en','zh-TW','ja','zh-TW','en','zh-CN','ja','zh-CN','zh-TW','zh-CN']
+    const route = ['zh-CN','en','ja','en','zh-TW','ja','zh-TW','en','zh-CN','ja','zh-CN','zh-TW','zh-CN',
+      'ko','en','ko','ja','ko','zh-TW','ko','zh-CN']
     const pairs = new Set()
     for (const [i, lang] of route.entries()) {
       if (!i) continue
@@ -165,9 +166,9 @@ async function run() {
       await check(lang)
       pairs.add(route[i-1] + ' → ' + lang)
     }
-    assert.equal(pairs.size, 12)
-    console.log('All 12 offline transitions and reloads passed')
-    for (const lang of ['en','ja','zh-TW','zh-CN']) {
+    assert.equal(pairs.size, 20)
+    console.log('All 20 offline transitions and reloads passed')
+    for (const lang of ['en','ja','ko','zh-TW','zh-CN']) {
       await click('me')
       await chooseLanguage(await page.getAttribute('html', 'lang'), lang)
       await page.close()
@@ -218,7 +219,7 @@ async function run() {
           const scan = name => {
             const text = document.body.innerText + [...document.querySelectorAll('[aria-label],[placeholder],[title]')]
               .map(el => [el.ariaLabel,el.placeholder,el.title].join(' ')).join(' ')
-            if (LiveMemoI18n.getLocale() === 'en') {
+            if (['en', 'ko'].includes(LiveMemoI18n.getLocale())) {
               const cn = text.replace(/简体中文|繁體中文|日本語/g, '').match(/[一-龥]+/g)
               if (cn) issues.push([name,cn])
             }

@@ -15,9 +15,9 @@ function setup(initial, denied = false, navigator = { language: 'zh-CN' }) {
   for (const file of ['i18n.js', 'i18n-locales.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context)
   return { i18n: vm.runInContext('LiveMemoI18n', context), values, document }
 }
-test('catalogs merge and switch across all four locales', () => {
+test('catalogs merge and switch across all five locales', () => {
   const { i18n, values, document } = setup()
-  for (const [locale, nav, search] of [['zh-CN', '现场', '搜索'], ['zh-TW', '現場', '搜尋'], ['en', 'Shows', 'Search'], ['ja', 'ライブ', '検索']]) {
+  for (const [locale, nav, search] of [['zh-CN', '现场', '搜索'], ['zh-TW', '現場', '搜尋'], ['en', 'Shows', 'Search'], ['ko', '공연', '검색'], ['ja', 'ライブ', '検索']]) {
     assert.equal(i18n.setLocale(locale), true)
     assert.equal(i18n.t('nav.home'), nav)
     assert.equal(i18n.t('home.search'), search)
@@ -40,7 +40,7 @@ test('all registered catalogs share keys and cover static UI calls', () => {
   const catalogs = Object.create(null)
   const context = vm.createContext({ LiveMemoI18n: { register(lang, entries) { Object.assign(catalogs[lang] ||= {}, entries) } } })
   vm.runInContext(fs.readFileSync(path.join(root, 'i18n-locales.js'), 'utf8'), context)
-  const locales = ['zh-CN', 'zh-TW', 'en', 'ja']
+  const locales = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko']
   const keys = Object.keys(catalogs['zh-CN']).sort()
   for (const locale of locales) assert.deepEqual(Object.keys(catalogs[locale]).sort(), keys, locale)
   for (const locale of locales) for (const key of ['theme.pine', 'theme.orange', 'theme.blue', 'theme.violet', 'theme.rose', 'theme.slate', 'home.showOne', 'home.showMany', 'home.cityOne', 'home.cityMany']) assert.ok(Object.hasOwn(catalogs[locale], key), `${locale} missing ${key}`)
@@ -68,14 +68,14 @@ test('history labels translate without changing record names or unknown data', (
   assert.equal(reason('自定义原因'), '自定义原因')
   assert.equal(reason(null), null)
   const labels = ['添加 · X', '修改 · X', '删除 · X', '现场回忆 · X', '修改用户名', '修改应用主题色', '从备份恢复', '回退历史版本', '恢复演出', '移出回收站', '修改单场分享设置', '添加演出海报', '修改分享风格', '修改分享排版', '修改分享设置', '编辑海报墙', '保存年度回顾', '批量导入 2 场']
-  for (const locale of ['zh-CN', 'zh-TW', 'en', 'ja']) {
+  for (const locale of ['zh-CN', 'zh-TW', 'en', 'ja', 'ko']) {
     i18n.setLocale(locale)
     for (const label of labels) assert.ok(!reason(label).startsWith('history.reason.'), `${locale}: ${label}`)
   }
 })
 
 test('saved locale is restored at startup and invalid preferences are ignored', () => {
-  for (const lang of ['en', 'ja', 'zh-CN', 'zh-TW', 'invalid']) {
+  for (const lang of ['en', 'ja', 'zh-CN', 'zh-TW', 'ko', 'invalid']) {
     const { i18n, document } = setup(lang)
     const expected = lang === 'invalid' ? 'zh-CN' : lang
     assert.equal(i18n.getLocale(), expected)
@@ -110,7 +110,7 @@ test('browser primary language determines the default without saving it', () => 
   const cases = {
     'zh': 'zh-CN', 'zh-CN': 'zh-CN', 'zh-SG': 'zh-CN', 'zh-Hans-HK': 'zh-CN',
     'zh-TW': 'zh-TW', 'zh-hk': 'zh-TW', 'zh-MO': 'zh-TW', 'zh-Hant-CN': 'zh-TW',
-    'ja': 'ja', 'ja-JP': 'ja', 'en-GB': 'en', 'ko-KR': 'en', 'fr': 'en', '???': 'en',
+    'ja': 'ja', 'ja-JP': 'ja', 'en-GB': 'en', 'ko': 'ko', 'ko-KR': 'ko', 'ko-KP': 'ko', 'fr': 'en', '???': 'en',
   }
   for (const [language, expected] of Object.entries(cases)) {
     const { i18n, document, values } = setup(undefined, false, { language, languages: [language, 'ja'] })
@@ -127,4 +127,22 @@ test('manual selection overrides the browser unless unavailable or invalid', () 
   assert.equal(setup('ja', false, browser).i18n.getLocale(), 'ja')
   assert.equal(setup('ja', true, browser).i18n.getLocale(), 'zh-TW')
   assert.equal(setup('invalid', false, browser).i18n.getLocale(), 'zh-TW')
+})
+
+test('Korean messages preserve placeholders and calendar item counts', () => {
+  const { i18n } = setup()
+  const catalog = {}
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'i18n-locales.js'), 'utf8'), {
+    LiveMemoI18n: { register(lang, entries) { Object.assign(catalog[lang] ||= {}, entries) } },
+  })
+  const params = text => (text.match(/\{\w+\}/g) || []).sort()
+  for (const [key, value] of Object.entries(catalog.ko)) {
+    assert.ok(value.trim(), key)
+    assert.deepEqual(params(value), params(catalog['zh-CN'][key]), key)
+    assert.doesNotMatch(value, /[一-龥]/, key)
+  }
+  i18n.setLocale('ko')
+  assert.equal(i18n.t('calendar.monthNames').split('|').length, 12)
+  assert.equal(i18n.t('calendar.weekdays').split('|').length, 7)
+  assert.equal(i18n.t('detail.weekdays').split('|').length, 7)
 })

@@ -1,6 +1,6 @@
 'use strict'
 const LiveMemoI18n = (() => {
-  const languages = Object.freeze({ 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語' })
+  const languages = Object.freeze({ 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語', ko: '한국어' })
   const supported = Object.freeze(Object.keys(languages))
   const catalogs = Object.create(null)
   const storageKey = 'livememo.locale'
@@ -10,7 +10,7 @@ const LiveMemoI18n = (() => {
     if (!preferred) return 'en'
     try {
       const { language, script, region } = new Intl.Locale(preferred)
-      if (language === 'ja') return 'ja'
+      if (language === 'ja' || language === 'ko') return language
       if (language !== 'zh') return 'en'
       // An explicit script takes precedence over the regional default.
       if (script === 'Hant') return 'zh-TW'

@@ -125,7 +125,7 @@ function concertReader(year, items = []) {
   }
 
   const datePattern =
-    /(?:^|[^\d])(?:(\d{4})\s*[年./-]\s*)?(\d{1,2})\s*[月./-]\s*(\d{1,2})(?:日(?!场|場)|号)?(?!\d)(?:\s*(?:[-~〜～–—至到])\s*(?:(\d{4})\s*[年./-]\s*)?(?:(\d{1,2})\s*[月./-]\s*)?(\d{1,2})(?:日(?!场|場)|号)?(?!\d))?/g
+    /(?:^|[^\d])(?:(\d{4})\s*[年년./-]\s*)?(\d{1,2})\s*[月월./-]\s*(\d{1,2})(?:日(?!场|場)|号|일)?(?!\d)(?:\s*(?:[-~〜～–—至到])\s*(?:(\d{4})\s*[年년./-]\s*)?(?:(\d{1,2})\s*[月월./-]\s*)?(\d{1,2})(?:日(?!场|場)|号|일)?(?!\d))?/g
   const iso = (y, m, d) => [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')
   const validDate = (d) =>
     /^(19|20|21)\d\d-/.test(d) &&
@@ -157,7 +157,7 @@ function concertReader(year, items = []) {
     const begin = m.index + (/^\d/.test(m[0]) ? 0 : 1)
     const tail = text
       .slice(m.index + m[0].length)
-      .replace(/^\s*\(\s*(?:周|星期|礼拜)?[一二三四五六日天月火水木金土]\s*\)/, ' ')
+      .replace(/^\s*\(\s*(?:周|星期|礼拜)?[一二三四五六日天月火水木金土월화수목금토일]\s*\)/, ' ')
     return text.slice(0, begin) + ' ' + tail
   }
   const slotPattern = /\(?\s*(日场|日場|午场|午場|昼公演|昼場|夜场|夜場|晚场|晚場|夜公演)\s*\)?/g
@@ -217,12 +217,12 @@ function concertReader(year, items = []) {
       ' ',
     )
     text = extractDate(text, s, issues).replace(
-      /[(（](?:周|星期|礼拜)?[一二三四五六日天月火水木金土][)）]/g,
+      /[(（](?:周|星期|礼拜)?[一二三四五六日天月火水木金土월화수목금토일][)）]/g,
       ' ',
     )
-    // Require parentheses so English words inside artist and show names stay intact.
+    // Require parentheses so session words inside artist and show names stay intact.
     text = text
-      .replace(/\((matinee|evening)\)\s*$/i, (_, slot) => slot.toLowerCase() === 'evening' ? ' 夜场' : ' 日场')
+      .replace(/\((matinee|evening|낮 공연|저녁 공연)\)\s*$/i, (_, slot) => /^(evening|저녁 공연)$/i.test(slot) ? ' 夜场' : ' 日场')
       .replace(slotPattern, (_, slot) => {
         const value = /夜|晚/.test(slot) ? '夜场' : '日场'
         if (s.slot && s.slot !== value) issues.push('请核对场次')
@@ -231,7 +231,7 @@ function concertReader(year, items = []) {
       })
       .replace(/\s+\(\s*\)/g, ' ')
     text = clean(readLabels(text, s, titles, issues))
-    if (festival || /音乐节|音樂節|フェス/.test(text)) {
+    if (festival || /音乐节|音樂節|フェス|페스티벌/.test(text)) {
       s.picks = []
       if (festival) {
         s.artist = 'COUNTDOWN JAPAN ' + festival[1] + '/' + festival[2]

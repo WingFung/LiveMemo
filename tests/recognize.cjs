@@ -158,3 +158,15 @@ test('ticket listings, city-prefixed venues, and names that extend an alias', ()
   })
   check('乐队「夜」東京・日本武道館 3.2', { title: '夜', city: '東京', venue: '日本武道館' })
 })
+
+test('Korean dates, sessions and festival lineups retain the shared record format', () => {
+  check('노을밴드「8월의 밤」서울 2026년 3월 8일(일) (낮 공연)', {
+    city: '首爾', title: '8월의 밤', start: '2026-03-08', slot: '日场',
+  })
+  check('8월 16일 하늘합창단「저녁 바람」부산 (저녁 공연)', {
+    city: '釜山', artist: '하늘합창단', start: '2026-08-16', slot: '夜场',
+  })
+  check('푸른 페스티벌 (노을밴드, 하늘합창단) 서울 5월 2일~4일', {
+    picks: ['노을밴드', '하늘합창단'], start: '2026-05-02', end: '2026-05-04',
+  })
+})

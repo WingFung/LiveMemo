@@ -36,6 +36,9 @@ figure {
 body {
   overflow-wrap: anywhere;
 }
+html:lang(ko) body {
+  word-break: keep-all;
+}
 button,
 a,
 input,
@@ -3047,13 +3050,11 @@ dialog .choices:empty:has(+ .poster-actions) {
 .date-control[data-empty="true"]:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
 
 /* Leave room for longer captions without shrinking the swatches. */
-:lang(en) .wall-color,
-:lang(ja) .wall-color {
+:is(:lang(en), :lang(ja), :lang(ko)) .wall-color {
   grid-template-columns: 4.4em repeat(6, minmax(0, 1fr)) auto;
   gap: 0 4px;
 }
-:lang(en) .wall-color > span,
-:lang(ja) .wall-color > span {
+:is(:lang(en), :lang(ja), :lang(ko)) .wall-color > span {
   grid-column: 1 / -1;
 }
 .format-seg {
@@ -3063,12 +3064,10 @@ dialog .choices:empty:has(+ .poster-actions) {
   flex-basis: auto;
 }
 @media (max-width: 420px) {
-  :lang(en) .format-actions,
-  :lang(ja) .format-actions {
+  :is(:lang(en), :lang(ja), :lang(ko)) .format-actions {
     grid-template-columns: 1fr 1fr;
   }
-  :lang(en) .format-actions .primary,
-  :lang(ja) .format-actions .primary {
+  :is(:lang(en), :lang(ja), :lang(ko)) .format-actions .primary {
     grid-column: 1 / -1;
   }
 }
