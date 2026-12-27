@@ -2578,13 +2578,18 @@ a#download {
 .tile-editor .wall-sliders {
   margin: 4px 0;
 }
+.tile-editor .wall-buttons .plain {
+  flex: none;
+  width: auto;
+  padding-inline: 12px;
+}
 .tile-editor .wall-buttons button {
   margin-bottom: 0;
 }
 .tile-editor .wall-buttons {
   padding-bottom: calc(var(--safe) + 6px);
 }
-@media (max-width: 360px) {
+@media (max-width: 389px) {
   .studio .range-btn {
     gap: 3px;
     font-size: 0.8rem;
@@ -2602,6 +2607,8 @@ a#download {
   .wall-zoom-btn svg {
     margin-left: 1px;
   }
+}
+@media (max-width: 360px) {
   .wall-proof + .template-strip button {
     gap: 5px;
   }
@@ -3068,13 +3075,13 @@ dialog .choices:empty:has(+ .poster-actions) {
 #posterSearch .notice {
   margin: 12px 0;
 }
-/* Leave room for longer captions without shrinking the swatches. */
+
+/* Keep the label, presets and custom picker in one row. */
 :is(:lang(en), :lang(ja), :lang(ko)) .wall-color {
-  grid-template-columns: 4.4em repeat(6, minmax(0, 1fr)) auto;
-  gap: 0 4px;
+  grid-template-columns: 3.8em 4.25em repeat(6, minmax(0, 1fr)) auto;
 }
-:is(:lang(en), :lang(ja), :lang(ko)) .wall-color > span {
-  grid-column: 1 / -1;
+:is(:lang(en), :lang(ja), :lang(ko)) .format-actions {
+  grid-template-columns: auto auto 1fr;
 }
 .format-seg {
   flex-wrap: wrap;
@@ -3082,11 +3089,43 @@ dialog .choices:empty:has(+ .poster-actions) {
 .format-seg button {
   flex-basis: auto;
 }
-@media (max-width: 420px) {
-  :is(:lang(en), :lang(ja), :lang(ko)) .format-actions {
-    grid-template-columns: 1fr 1fr;
+.edit-bar button,
+.design-links .layout-link {
+  flex-basis: auto;
+  width: auto;
+}
+@media (max-width: 430px) {
+  .recap-stats .between small {
+    letter-spacing: normal;
   }
-  :is(:lang(en), :lang(ja), :lang(ko)) .format-actions .primary {
-    grid-column: 1 / -1;
+  .format-head {
+    grid-template-columns: auto 1fr auto;
+    text-align: center;
+    gap: 4px;
+  }
+  .format-head b {
+    font-size: 0.92rem;
+  }
+  .edit-bar button {
+    gap: 3px;
+  }
+  #pickShows .pill,
+  .filters:is(:lang(en), :lang(ja), :lang(ko)) .pill {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 369px) {
+  :is(:lang(en), :lang(ja), :lang(ko)) .wall-color {
+    grid-template-columns: 3.8em 4.25em repeat(6, minmax(0, 1fr)) 2.3em;
+  }
+  .row[data-a="install"] {
+    gap: 6px;
+  }
+  .row[data-a="install"] small {
+    font-size: 0.8rem;
+  }
+  .memory-start {
+    padding-inline: 10px;
+    gap: 8px;
   }
 }

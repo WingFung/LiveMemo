@@ -1,5 +1,6 @@
 // Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
 const assert = require('node:assert/strict')
+const narrowLayout = require('./narrow.cjs')
 const { chromium } = require('playwright')
 const { createServer } = require('node:http')
 const { readFileSync } = require('node:fs')
@@ -105,7 +106,7 @@ async function checkHome(page, lang) {
   assert.equal(await share.getAttribute('aria-label'), label)
   assert.equal(await share.locator('span').textContent(), label)
   const counts = await page.locator('.home-counts span').allTextContents()
-  assert.equal(counts[1], { en: '1 artist', ja: '1組のアーティスト', ko: '아티스트 1팀', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
+  assert.equal(counts[1], { en: '1 artist', ja: '出演1組', ko: '출연 1팀', 'zh-CN': '1 组艺人', 'zh-TW': '1 組藝人' }[lang])
   // Exercise a festival lineup overlapping a two-day run without saving test data.
   if (lang === 'en') {
     const results = await page.evaluate(() => {
@@ -344,6 +345,15 @@ async function run() {
       console.log(lang, 'offline reopen, sample, screens, exports passed')
       assert.deepEqual(errors, [])
     }
+    const narrow = await context.newPage()
+    await narrow.goto(url)
+    await narrow.waitForSelector('nav')
+    for (const width of [320, 350, 360, 375, 390, 402, 430]) {
+      await narrow.setViewportSize({ width, height: 760 })
+      assert.deepEqual(await narrow.evaluate(narrowLayout), [])
+      console.log(width, 'px · no extra lines vs. either Chinese locale')
+    }
+    await narrow.close()
     assert.deepEqual(errors, [])
   } finally { await browser.close() }
 }

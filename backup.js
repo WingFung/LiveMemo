@@ -407,7 +407,7 @@ function restorePage() {
     added = pairs.filter((p) => !p.current).length
   return (
     topbar(LiveMemoI18n.t('restore.title')) +
-    `<div class="panel"><b class="red">${ic('CircleCheck', 18)}　${LiveMemoI18n.t('restore.verified')}</b><h2>${esc(profileName(state))} · ${LiveMemoI18n.t(state.items.length === 1 ? 'restore.showOne' : 'restore.shows', { count: state.items.length })}</h2><small>${stamp(manifest.created)}　·　${LiveMemoI18n.t(files.size === 1 ? 'restore.imageOne' : 'restore.images', { count: files.size })}</small></div>
+    `<div class="panel"><b class="red">${ic('CircleCheck', 18)}　${LiveMemoI18n.t('restore.verified')}</b><h2>${esc(profileName(state))} · ${LiveMemoI18n.t(state.items.length === 1 ? 'restore.showOne' : 'restore.shows', { count: state.items.length })}</h2><small>${stamp(manifest.created)} · ${LiveMemoI18n.t(files.size === 1 ? 'restore.imageOne' : 'restore.images', { count: files.size })}</small></div>
  <div class="switch seg">${['merge', 'select', 'full'].map((m, i) => btn('mode:' + m, ['restore.merge', 'restore.select', 'restore.full'].map(k => LiveMemoI18n.t(k))[i], m === mode ? 'on' : '')).join('')}</div>
  ${
    mode === 'full'

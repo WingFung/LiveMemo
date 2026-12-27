@@ -37,7 +37,7 @@ function labels() {
     ${rows.map((s) => field(esc(when(s) + ' · ' + s.city), s.id, shareAlias(s, layout) || shareName(s), 'maxlength="100" placeholder="' + esc(shareName(s)) + '"')).join('')}
     <div class="alias-actions">
       <div>${LiveMemoI18n.t('alias.sync')}${targets.map(([key]) => `<label><input type="checkbox" data-sync="${key}">${LiveMemoI18n.t('share.layout.' + key + '.name')}</label>`).join('')}</div>
-      <small>${LiveMemoI18n.t('alias.overwrite')}${layout === 'tickets' ? LiveMemoI18n.t('alias.early') : ''}</small>
+      <small>${LiveMemoI18n.t('alias.overwrite')}${layout === 'tickets' ? ' ' + LiveMemoI18n.t('alias.early') : ''}</small>
       <button class="primary">${LiveMemoI18n.t('alias.save', { name })}</button>
     </div></form>`
       : '<p class="empty">' + LiveMemoI18n.t('alias.empty') + '</p>')
