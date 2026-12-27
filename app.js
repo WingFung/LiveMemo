@@ -758,22 +758,15 @@ function datePicker(key) {
   year.onchange = month.onchange = () => draw(+year.value, +month.value)
   prev.onclick = () => draw(+year.value, +month.value - 1)
   next.onclick = () => draw(+year.value, +month.value + 1)
-  function setDate(target, value) {
-    target.value = value
-    $('#value-' + target.name).textContent = dateText(value)
-  }
   picker.onclick = event => {
     const button = event.target.closest('[data-date]')
     if (!button || button.disabled) return
     const value = button.dataset.date
     if (value !== input.value) {
-      setDate(input, value)
+      input.value = value
+      $('#value-' + key).textContent = dateText(value)
       if (!isEnd) {
-        // An end date only belongs to the start date it was explicitly picked for.
-        if (end) {
-          setDate(end, '')
-          $('#pick-end').disabled = !value
-        }
+        if (end) $('#pick-end').disabled = !value
         if (value && !find(draft.id) && (!draft.status || view.index != null))
           form.elements.status.value = value <= now ? '已参加' : '已购票'
       }
@@ -874,8 +867,12 @@ async function saveEdit(f, scope = '') {
     return toast(LiveMemoI18n.t('date.required'))
   }
   const duration = Date.parse(s.end) - Date.parse(s.start)
+  if (duration < 0) {
+    $('#pick-end').focus()
+    return toast(LiveMemoI18n.t('date.order'))
+  }
   if (s.start < '1900-01-01' || s.end > '2199-12-31' ||
-      !Number.isFinite(duration) || duration < 0 || duration > 365 * 86400000)
+      !Number.isFinite(duration) || duration > 365 * 86400000)
     return toast(LiveMemoI18n.t('edit.dateLimit'))
   let parts = separate(s)
   if (!scope && parts.length > 7)
