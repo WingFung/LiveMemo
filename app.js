@@ -60,10 +60,10 @@ function dates(s) {
 const slotLabel = (slot) => slot === '日场' ? LiveMemoI18n.t('slot.day') :
   slot === '夜场' ? LiveMemoI18n.t('slot.night') : slot
 const profileName = (state = db) => state.name === '我' ? LiveMemoI18n.t('me.avatar') : state.name
-const when = (s) =>
+const dateRange = (s) =>
   md(s.start) +
-  (s.end === s.start ? '' : '–' + (month(s.end) === month(s.start) ? s.end.slice(-2) : md(s.end))) +
-  (s.slot ? '（' + slotLabel(s.slot) + '）' : '')
+  (s.end === s.start ? '' : '–' + (month(s.end) === month(s.start) ? s.end.slice(-2) : md(s.end)))
+const when = (s) => dateRange(s) + (s.slot ? '（' + slotLabel(s.slot) + '）' : '')
 const days = (list) => [...new Set(list.flatMap(dates))].sort()
 const people = (s) => s.picks || [s.artist],
   unique = (a) => [...new Set(a)],
@@ -133,6 +133,8 @@ function nav(tab) {
 let view = { page: 'home' },
   filters = {},
   pending = {},
+  pendingOrder,
+  pendingGrouping,
   draft,
   review = [],
   pasteText = '',
@@ -355,6 +357,9 @@ function welcome() {
       <p class="notice">${LiveMemoI18n.t('welcome.notice')}</p>
     </div>`
 }
+const homeOrder = () => db.options.homeOrder === 'asc' ? 'asc' : 'desc'
+const homeGrouping = () => db.options.homeGrouping === 'separate' ? 'separate' : 'merged'
+const homeCards = (items) => cards(items, homeGrouping())
 function home() {
   if (!db.items.length && !db.trash.length && !Object.keys(db.recaps).length) return welcome()
   const tags = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => filterLabel(k, v))
@@ -367,19 +372,22 @@ function home() {
   // Keep a year explicitly chosen for new entries, even before its first show.
   if (!tags.length && view.jumpYear && !groups.has(view.jumpYear)) groups.set(view.jumpYear, [])
   if (!groups.size) groups.set(db.year, [])
-  const grid = (n, glyph, label) => {
-    const active = db.dense === (n === 4)
-    return btn('grid:' + n, ic(glyph, 18), active ? 'on' : '',
-      `aria-label="${esc(LiveMemoI18n.t(label))}" aria-pressed="${active}"`)
-  }
+  const ascending = homeOrder() === 'asc'
+  const gridLabel = LiveMemoI18n.t(db.dense ? 'home.twoColumns' : 'home.compact')
+  const filterLabelText = LiveMemoI18n.t('filter.title')
   return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div>
-    <div class="end"><div class="switch">${grid(2, 'LayoutGrid', 'home.twoColumns')}${grid(4, 'Grid3X3', 'home.compact')}</div>
-    ${icon('search', 'Search', LiveMemoI18n.t('home.search'))}${icon('filter', 'SlidersHorizontal', LiveMemoI18n.t('home.filter'))}</div></header>
+    <div class="end">
+      ${btn('grid', ic(db.dense ? 'LayoutGrid' : 'Grid3X3', 22), 'icon', `aria-label="${gridLabel}" title="${gridLabel}"`)}
+      ${icon('search', 'Search', LiveMemoI18n.t('home.search'))}
+      ${btn('filter', ic('SlidersHorizontal', 22), 'icon', `aria-haspopup="dialog" aria-label="${filterLabelText}" title="${filterLabelText}"`)}
+    </div></header>
     <div id="reminderLink">${reminderLink(dueTickets(today()))}</div>
     ${tags.length ? `<div class="flex wrap filters">${btn('clear', esc(tags.join(' · ')) + ' ' + ic('X', 16), 'pill on')}</div>` : ''}
-    ${[...groups].sort(([a], [b]) => b - a).map(([year, shows]) => homeYear(year, shows)).join('')}`
+    ${[...groups].sort(([a], [b]) => ascending ? a - b : b - a).map(([year, shows]) => homeYear(year, shows, ascending)).join('')}`
 }
-function homeYear(year, arr) {
+function homeYear(year, arr, ascending) {
+  const shows = homeCards(arr)
+  if (!ascending) shows.reverse()
   const artistCount = unique(arr.flatMap(people)).length
   const showsLabel = LiveMemoI18n.t(arr.length === 1 ? 'home.showOne' : 'home.showMany', { count: arr.length })
   const artistsLabel = LiveMemoI18n.t(artistCount === 1 ? 'home.artistOne' : 'home.artistMany', { count: artistCount })
@@ -395,7 +403,7 @@ function homeYear(year, arr) {
       <small class="home-counts"><span>${showsLabel}</span> <span>${artistsLabel}</span></small>
       ${makeShare}
     </div>
-    <div class="wall ${db.dense ? 'dense' : ''}">${cards(arr).reverse().map(homeCard).join('')}</div>
+    <div class="wall ${db.dense ? 'dense' : ''}">${shows.map(homeCard).join('')}</div>
     ${arr.length ? '' : `<p class="empty">${Object.values(filters).some(Boolean) ? LiveMemoI18n.t('home.empty') : LiveMemoI18n.t('recap.empty', { year })}</p>`}
   </section>`
 }
@@ -405,7 +413,7 @@ function homeCard(s) {
     'detail:' + s.id,
     cover(s) +
       (db.dense
-        ? `<small>${md(s.start)} ${esc(s.city)}</small>`
+        ? `<small><span class="grid-date">${esc(dateRange(s))}</span>${esc(s.city)}${s.slot ? ' ' + esc(slotLabel(s.slot)) : ''}</small>`
         : `<strong class="clip">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
     'card',
     `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
@@ -441,9 +449,22 @@ function filterSheet() {
     city: [LiveMemoI18n.t('filter.city'), unique(db.items.map((s) => s.city))],
     artist: [LiveMemoI18n.t('filter.artist'), unique(db.items.flatMap(people))],
   }
+  const choice = (action, label, value, options) => {
+    const buttons = options.map(([option, key]) =>
+      btn(action + ':' + option, LiveMemoI18n.t(key), value === option ? 'on' : '', `aria-pressed="${value === option}"`),
+    )
+    return `<h3 id="home-${action}">${LiveMemoI18n.t(label)}</h3>
+      <div class="switch seg" role="group" aria-labelledby="home-${action}">${buttons.join('')}</div>`
+  }
   let y = modal.open ? modal.scrollTop : 0
   sheet(
     LiveMemoI18n.t('filter.title'),
+    choice('order', 'filter.dateOrder', pendingOrder ?? homeOrder(), [
+      ['desc', 'filter.newest'], ['asc', 'filter.oldest'],
+    ]) +
+    choice('grouping', 'filter.grouping', pendingGrouping ?? homeGrouping(), [
+      ['merged', 'filter.mergeRuns'], ['separate', 'filter.separateShows'],
+    ]) +
     Object.entries(groups)
       .map(
         ([k, [title, opts]]) =>
@@ -682,7 +703,7 @@ function me() {
   return (
     head(LiveMemoI18n.t('me.title')) +
     `<button type="button" data-a="name" class="flex profile" aria-label="${esc(LiveMemoI18n.t('me.editName', { name: displayName }))}"><span class="avatar">${esc([...displayName][0] || LiveMemoI18n.t('me.avatar'))}</span><span class="grow"><strong>${esc(displayName)}</strong><small>${db.year}　 /　 ${meCount('me.showsCount', count)}</small></span>${ic('Pencil', 19)}</button>
- ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', cards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', reviewCount()))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
+ ${backupHint()}<h2>${LiveMemoI18n.t('me.collection')}</h2>${row('all', 'Grid3X3', LiveMemoI18n.t('me.posters'), meCount('me.imageCount', homeCards(yearItems()).length))}${row('manage', 'Tickets', LiveMemoI18n.t('me.allYears'), meCount('me.showCount', db.items.length))}${row('next', 'CalendarCheck', LiveMemoI18n.t('me.upcoming'), meCount('me.showCount', collection({ next: true }).length))}${row('todo', 'CircleAlert', LiveMemoI18n.t('me.review'), meCount('me.showCount', reviewCount()))}${row('album', 'Images', LiveMemoI18n.t('me.recaps'), meCount('me.imageCount', Object.keys(db.recaps).length))}
  <h2>${LiveMemoI18n.t('me.data')}</h2>${row('backup', 'FileArchive', LiveMemoI18n.t('me.backup'))}${row('storage', 'HardDrive', LiveMemoI18n.t('me.storage'), offlineText())}${row('timeline', 'History', LiveMemoI18n.t('me.history'), meCount('me.recordCount', ledger.history.length))}${row('trash', 'Trash2', LiveMemoI18n.t('me.trash'), meCount('me.showCount', db.trash.length))}
  <h2>${LiveMemoI18n.t('me.app')}</h2>${row('languages', 'Globe', LiveMemoI18n.t('settings.language'), LiveMemoI18n.languages[LiveMemoI18n.getLocale()])}${row('themes', 'Palette', LiveMemoI18n.t('me.theme'), LiveMemoI18n.t('theme.' + currentTheme()))}${row('install', 'Smartphone', LiveMemoI18n.t('me.install'), 'LiveMemo ' + CACHE_ID.replace('lm-offline-', ''))}<p class="notice">${LiveMemoI18n.t('me.notice')}</p>`
   )
@@ -1365,8 +1386,8 @@ document.addEventListener('click', async (e) => {
       go('home', view.page === 'detail' ? { jumpYear: db.year } : {})
       break
     case 'grid':
-      db.dense = v === '4'
-      await save()
+      db.dense = !db.dense
+      if (!(await save())) return
       go('home', { jumpYear: view.jumpYear, y: scrollY }, true)
       break
     case 'all':
@@ -1386,7 +1407,18 @@ document.addEventListener('click', async (e) => {
       break
     case 'filter':
       pending = { ...filters }
+      pendingOrder = homeOrder()
+      pendingGrouping = homeGrouping()
       filterSheet()
+      break
+    case 'order':
+    case 'grouping':
+      if (a === 'order') pendingOrder = v
+      else pendingGrouping = v
+      for (const button of el.parentElement.children) {
+        button.classList.toggle('on', button === el)
+        button.setAttribute('aria-pressed', button === el)
+      }
       break
     case 'pick': {
       let k = args.shift(),
@@ -1396,8 +1428,16 @@ document.addEventListener('click', async (e) => {
       break
     }
     case 'clear':
+      filters = {}
+      go('home', {}, true)
+      break
     case 'apply':
-      filters = a === 'clear' ? {} : pending
+      if (pendingOrder !== homeOrder() || pendingGrouping !== homeGrouping()) {
+        db.options.homeOrder = pendingOrder
+        db.options.homeGrouping = pendingGrouping
+        if (!(await save())) return
+      }
+      filters = pending
       go('home', {}, true)
       break
     case 'reminders':
@@ -1485,7 +1525,7 @@ document.addEventListener('click', async (e) => {
       break
     case 'labels':
       if (view.page === 'share')
-        go('labels', { layout: currentLayout(shareList()), ids: shareList().map((s) => s.id) })
+        go('labels', { layout: currentLayout(shareList()), ids: shareList().map((s) => s.id), wallGrouping: view.wallGrouping })
       break
     case 'single':
       go('share', { ids: [v] })

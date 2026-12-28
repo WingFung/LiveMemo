@@ -169,9 +169,6 @@ small,
     padding: 0 9px;
     margin-right: 0;
   }
-  .home-head .icon {
-    width: 40px;
-  }
 }
 @media (max-width: 359px) {
   .hero .home-share {
@@ -310,7 +307,6 @@ header i,
   width: 1.2em;
   text-align: center;
 }
-.home-head .switch,
 .hero .yearpick {
   flex: none;
 }
@@ -412,6 +408,13 @@ header i,
   text-align: center;
   margin-top: 5px;
   font-size: 0.75rem;
+  line-height: 1.35;
+}
+.grid-date {
+  display: block;
+  color: var(--theme-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .empty {
   padding: 60px 0;
@@ -891,6 +894,7 @@ select {
   }
   .wide .dense {
     grid-template-columns: repeat(10, minmax(0, 1fr));
+    column-gap: 8px;
   }
 }
 @media (min-width: 1120px) {
@@ -1518,9 +1522,6 @@ a#download {
   }
   .yearpick {
     gap: 1px;
-  }
-  .home-head .switch button {
-    min-width: 31px;
   }
 }
 @media (min-width: 740px) {

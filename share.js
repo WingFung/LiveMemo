@@ -18,14 +18,20 @@ function shareName(s) {
 function shareAlias(s, layout) {
   return s.shareLabels?.[layout] ?? db.labels[s.id] ?? ''
 }
-function nameGroups() {
+// A wall override belongs to the current share, never to saved template preferences.
+const wallGrouping = () => view.draftGrouping ?? view.wallGrouping ?? homeGrouping()
+function shareGroups(shows, layout) {
+  const grouping = layout === 'wall' ? wallGrouping() : layout === 'tickets' ? 'separate' : 'merged'
+  return cards(shows, grouping)
+}
+function nameGroups(layout) {
   const ids = view.ids && new Set(view.ids)
-  return cards(yearItems().filter((s) => !ids || ids.has(s.id)))
+  return shareGroups(yearItems().filter((s) => !ids || ids.has(s.id)), layout)
 }
 function labels() {
   const layout = view.layout
-  const groups = nameGroups()
-  const rows = layout === 'tickets' ? groups.flatMap((s) => s.members).sort(byDate) : groups
+  const rows = nameGroups(layout)
+  const perShow = layout === 'tickets' || (layout === 'wall' && wallGrouping() === 'separate')
   const name = LiveMemoI18n.t('share.layout.' + layout + '.name')
   const targets = Object.entries(styles).filter(([k]) => k !== layout)
   return (
@@ -37,7 +43,7 @@ function labels() {
     ${rows.map((s) => field(esc(when(s) + ' · ' + s.city), s.id, shareAlias(s, layout) || shareName(s), 'maxlength="100" placeholder="' + esc(shareName(s)) + '"')).join('')}
     <div class="alias-actions">
       <div>${LiveMemoI18n.t('alias.sync')}${targets.map(([key]) => `<label><input type="checkbox" data-sync="${key}">${LiveMemoI18n.t('share.layout.' + key + '.name')}</label>`).join('')}</div>
-      <small>${LiveMemoI18n.t('alias.overwrite')}${layout === 'tickets' ? ' ' + LiveMemoI18n.t('alias.early') : ''}</small>
+      <small>${LiveMemoI18n.t('alias.overwrite')}${perShow ? ' ' + LiveMemoI18n.t('alias.early') : ''}</small>
       <button class="primary">${LiveMemoI18n.t('alias.save', { name })}</button>
     </div></form>`
       : '<p class="empty">' + LiveMemoI18n.t('alias.empty') + '</p>')
@@ -66,14 +72,18 @@ async function saveLabels(form) {
     const value = input.value.trim()
     edits.set(input.name, value === shareName(find(input.name)) ? '' : value)
   }
-  for (const { members } of nameGroups()) {
-    const changed = members.filter((s) => edits.has(s.id))
-    if (!changed.length) continue
-    const value = edits.get(changed[0].id)
-    for (const s of members) {
-      if (layout !== 'tickets') assignAlias(s, layout, value)
-      else if (edits.has(s.id)) assignAlias(s, layout, edits.get(s.id))
-      for (const target of targets) assignAlias(s, target, value)
+  // Expand edits to the source card's dates, then regroup for each destination.
+  for (const { id, members } of nameGroups(layout)) {
+    if (!edits.has(id)) continue
+    for (const member of members) {
+      edits.set(member.id, edits.get(id))
+      assignAlias(member, layout, edits.get(id))
+    }
+  }
+  for (const target of targets) {
+    for (const { members } of nameGroups(target)) {
+      const first = members.find(s => edits.has(s.id))
+      if (first) for (const member of members) assignAlias(member, target, edits.get(first.id))
     }
   }
   if (!edits.size || (await save('修改' + styles[layout][0] + '短名称'))) back()
@@ -407,8 +417,8 @@ document.addEventListener('change', async (e) => {
 function formatActions(label) {
   return `<div class="format-actions">${btn('formatReset', LiveMemoI18n.t('share.resetDefault'), 'small')}${btn('formatCancel', LiveMemoI18n.t('common.cancel'), 'plain')}${btn('formatApply', LiveMemoI18n.t('share.saveFormat', { label }), 'primary')}</div>`
 }
-function wallSizeNote(shows, style, plan) {
-  const n = cards(shows).length
+function wallSizeNote(style, plan) {
+  const n = plan.groups.length
   const grid = wallGrid(n, plan.cols, style)
   if (!grid.overflow) return ''
   const cols = plan.choices.find((c) => !wallGrid(n, c, style).overflow)
@@ -425,7 +435,11 @@ function typographyPanel(layout, shows, style) {
   return `<div class="format-box">
     ${
       layout === 'wall'
-        ? row(
+        ? row('grouping', LiveMemoI18n.t('share.thisWall'), [
+            ['merged', LiveMemoI18n.t('filter.mergeRuns')],
+            ['separate', LiveMemoI18n.t('filter.separateShows')],
+          ], wallGrouping()) +
+          row(
             'aspect',
             LiveMemoI18n.t('share.aspect'),
             Object.entries(wallAspects).map(([k, v]) => [k, k === 'free' ? LiveMemoI18n.t('share.unlimited') : v[0]]),
@@ -433,7 +447,7 @@ function typographyPanel(layout, shows, style) {
         : ''
     }
     ${plan.choices.length > 1 ? row('columns', LiveMemoI18n.t('share.columns'), [[0, LiveMemoI18n.t('share.auto')], ...plan.choices.map((v) => [v, LiveMemoI18n.t('share.columnCount', { count: v })])], auto) : ''}
-    ${layout === 'wall' ? wallSizeNote(shows, style, plan) : ''}
+    ${layout === 'wall' ? wallSizeNote(style, plan) : ''}
     ${row('size', LiveMemoI18n.t('share.fontSize'), [
       [88, LiveMemoI18n.t('share.small')],
       [100, LiveMemoI18n.t('share.standard')],
@@ -471,6 +485,11 @@ async function formatAction(a, v) {
   else if (a === 'formatRemove') {
     view.format.stickerId = ''
     if (view.format.decal === 'own') view.format.decal = 'none'
+  } else if (a === 'formatChoice' && layout === 'wall' && v.startsWith('grouping:')) {
+    const grouping = v.split(':')[1]
+    if (grouping === wallGrouping()) return
+    view.draftGrouping = grouping
+    view.y = scrollY
   } else if (a === 'formatChoice') {
     const [key, value] = v.split(':')
     let patch
@@ -489,12 +508,20 @@ async function formatAction(a, v) {
     const defaults = posterStyle(layout, {})
     if (view.design) {
       Object.assign(view.format, decoration(layout, { stickerId: view.format.stickerId }))
-    } else view.format = { ...defaults, ...decoration(layout, view.format) }
+    } else {
+      view.format = { ...defaults, ...decoration(layout, view.format) }
+      if (layout === 'wall') view.draftGrouping = homeGrouping()
+    }
   } else {
     if (a === 'formatApply') {
-      db.options.typography = { ...db.options.typography, [layout]: posterStyle(layout, view.format) }
-      if (!(await save(view.design ? '修改分享风格' : '修改分享排版'))) return
+      const style = posterStyle(layout, view.format)
+      if (JSON.stringify(style) !== JSON.stringify(posterStyle(layout))) {
+        db.options.typography = { ...db.options.typography, [layout]: style }
+        if (!(await save(view.design ? '修改分享风格' : '修改分享排版'))) return
+      }
+      if (view.draftGrouping) view.wallGrouping = view.draftGrouping
     }
+    delete view.draftGrouping
     delete view.format
     delete view.design
     view.y = 0
@@ -505,6 +532,7 @@ async function formatAction(a, v) {
 // Switching years rebuilds the selection from the original filters, never from another year's IDs.
 function openYearShare(year, shareFilters, replace = false) {
   const props = { year, shareFilters }
+  if (replace && view.wallGrouping) props.wallGrouping = view.wallGrouping
   if (Object.values(shareFilters).some(Boolean))
     props.ids = filtered(shareFilters).filter(s => yearOf(s) === year && inTour(s)).map(s => s.id)
   go('share', props, replace)
@@ -733,7 +761,7 @@ function wallPreviewHeight() {
 }
 function coverSheet(scroll = 0) {
   const cardsHTML = () =>
-    cards(shareList())
+    shareGroups(shareList(), 'wall')
       .map((s) => {
         const art = wallSource(s)
         const action = art ? LiveMemoI18n.t('detail.edit') : LiveMemoI18n.t('wall.add')
@@ -754,7 +782,7 @@ function coverSheet(scroll = 0) {
   modal.scrollTop = scroll
 }
 function editWallPhoto(id, origin) {
-  const s = cards(shareList()).find((m) => m.id === id)
+  const s = shareGroups(shareList(), 'wall').find((m) => m.id === id)
   if (!s) return
   const choices = wallPhotos(s)
   const wallHeight = wallPreviewHeight()

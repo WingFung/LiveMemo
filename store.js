@@ -26,7 +26,8 @@ function separate(s) {
     status: statusOf({ ...s, start }),
   }))
 }
-function cards(items) {
+function cards(items, grouping = 'merged') {
+  if (grouping === 'separate') return [...items].sort(byDate).map(s => ({ ...s, members: [s] }))
   const groups = [],
     last = new Map()
   for (const s of [...items].sort(byDate)) {

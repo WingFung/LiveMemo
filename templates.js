@@ -49,7 +49,8 @@ function posterStyle(layout, raw = db.options.typography?.[layout]) {
   }
 }
 function columnPlan(layout, shows, style) {
-  const n = layout === 'tickets' ? shows.length : cards(shows).length
+  const groups = shareGroups(shows, layout)
+  const n = groups.length
   let auto = 1,
     max = 1
   if (layout === 'tickets') {
@@ -64,7 +65,7 @@ function columnPlan(layout, shows, style) {
   }
   const first = layout === 'wall' && n > 1 ? 2 : 1
   const choices = Array.from({ length: max - first + 1 }, (_, i) => first + i)
-  return { choices, auto, cols: choices.includes(style.columns) ? style.columns : auto }
+  return { groups, choices, auto, cols: choices.includes(style.columns) ? style.columns : auto }
 }
 
 const wallWidth = 232
@@ -105,14 +106,13 @@ function wallGrid(n, cols, style) {
 }
 function currentWallGrid(shows, style) {
   const plan = columnPlan('wall', shows, style)
-  return wallGrid(cards(shows).length, plan.cols, style)
+  return wallGrid(plan.groups.length, plan.cols, style)
 }
 
 // Logical dimensions are independent of device pixels.
 async function renderPoster(shows, layout, cancelled = () => false, style = posterStyle(layout)) {
-  const groups = cards(shows)
   const opts = { ...db.options }
-  const { cols } = columnPlan(layout, shows, style)
+  const { groups, cols } = columnPlan(layout, shows, style)
   const zoom = style.size / 100
   const lightText = colorSets[style.palette][3]
   const title = opts.title || 'MY LIVE TOUR',
