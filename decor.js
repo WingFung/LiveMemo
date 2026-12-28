@@ -56,6 +56,11 @@ const sheetGrounds = [
   ['color.cream', '#f8f2df'],
   ['color.white', '#ffffff'],
 ]
+const singleControls = {
+  print: ['frame', ['none', 'thin', 'wide']],
+  stub: ['tear', ['dashed', 'dotted', 'solid']],
+  type: ['align', ['left', 'center', 'right']],
+}
 function decoration(layout, raw) {
   const pick = (options, value, fallback) =>
     typeof value === 'string' && Object.hasOwn(options, value) ? value : fallback
@@ -68,6 +73,16 @@ function decoration(layout, raw) {
         ? oldAccents[raw.palette]
         : 'auto',
     ).toLowerCase(),
+  }
+  if (Object.hasOwn(singleControls, layout)) {
+    const [key, values] = singleControls[layout]
+    return {
+      ground: colors.ground,
+      // Single-show text palettes still supply the default accent.
+      accent: hex(raw?.accent, 'auto').toLowerCase(),
+      [key]: values.includes(raw?.[key]) ? raw[key] : values[0],
+      ...(layout === 'stub' ? { stock: hex(raw?.stock, 'auto').toLowerCase() } : {}),
+    }
   }
   if (layout === 'wall')
     return {

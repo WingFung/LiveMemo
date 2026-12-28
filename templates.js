@@ -13,6 +13,19 @@ const colorSets = {
   plum: ['莓紫', '#411536', '#922656', '#ffeff9', '#ffafd4'],
   mono: ['黑白', '#141414', '#373737', '#ffffff', '#d5d5d5'],
 }
+function singleColors(layout, style, base = '#20252b', highlight = '#ffa879') {
+  const [, darkText, darkAccent, lightText, lightAccent] = colorSets[style.palette]
+  const paper = '#f8f5ed'
+  const ground = style.ground === 'auto' ? (layout === 'type' ? paper : base) : style.ground
+  const stock = layout === 'stub' && style.stock !== 'auto' ? style.stock : paper
+  const surface = layout === 'stub' ? stock : ground
+  const dark = luminance(surface) <= 0.179
+  const fg = readableInk(surface, darkText || '#1c2023', lightText || '#fffdf7')
+  const secondary = readableInk(surface, darkText || '#494b4d', lightText || '#dedfdf')
+  const fallback = dark ? lightAccent || highlight : darkAccent || '#c24424'
+  const accent = style.accent === 'auto' ? fallback : style.accent
+  return { ground, stock, fg, secondary, accent, spot: accentOn(surface, accent) }
+}
 function posterStyle(layout, raw = db.options.typography?.[layout]) {
   return {
     ...decoration(layout, raw),
@@ -101,7 +114,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
   const opts = { ...db.options }
   const { cols } = columnPlan(layout, shows, style)
   const zoom = style.size / 100
-  const [, darkText, darkAccent, lightText, lightAccent] = colorSets[style.palette]
+  const lightText = colorSets[style.palette][3]
   const title = opts.title || 'MY LIVE TOUR',
     year = String(db.year)
   const cities = unique(shows.map((s) => s.city))
@@ -130,7 +143,7 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     serif = style.face === 'system' ? 'Georgia, "Times New Roman", serif' : sans
   const cream = '#fff4dc',
     coral = '#ff5e35'
-  let H, outputSize
+  let H, outputSize, singleInks
   function size(h) {
     H = Math.ceil(h)
     const fullScale = Math.min(2, Math.sqrt(13000000 / (H * W)), 7800 / H)
@@ -252,10 +265,10 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     c.stroke()
   }
   // A single show keeps the complete artwork. The text block grows to fit the title.
-  async function single(style) {
+  async function single() {
     const show = shows[0]
-    const print = style === 'stub'
-    const note = style === 'type'
+    const stub = layout === 'stub'
+    const note = layout === 'type'
     const copy = view.singleCopy?.id === show.id ? view.singleCopy : singleCopy(show)
     const artist = copy.artist
     const showTitle = copy.title
@@ -265,7 +278,6 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const day = md(show.start)
     const slot = show.slot ? '（' + slotLabel(show.slot) + '）' : ''
     const metadata = !opts.noDate || city || venue
-    const paper = '#f8f5ed'
     let base = '#20252b',
       accent = '#ffa879',
       img
@@ -305,21 +317,21 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
           max = Math.max(1, ...avg),
           min = Math.min(...avg)
         const hue = avg.map((x) => (x - min) / (max - min + 24))
-        const shade = (xs) => 'rgb(' + xs.map(Math.round).join(',') + ')'
+        const shade = (xs) =>
+          '#' + xs.map(x => Math.round(x).toString(16).padStart(2, '0')).join('')
         base = shade(hue.map((x, i) => 13 + 28 * x + avg[i] * 0.052))
         accent = shade(hue.map((x) => 176 + 80 * x))
       }
     }
-    const dark = !print && !note
-    const fg = dark ? lightText || '#fffdf7' : darkText || '#1c2023'
-    const secondary = dark ? lightText || '#dedfdf' : darkText || '#494b4d'
-    const lineColor = dark ? '#ffffff55' : '#1c20234d'
-    const spot = dark ? lightAccent || accent : darkAccent || '#c24424'
-    const left = print ? 86 : 56,
+    singleInks = singleColors(layout, style, base, accent)
+    const { ground, stock, fg, secondary, spot } = singleInks
+    const lineColor = fg + '50'
+    const margin = style.frame === 'wide' ? 88 : style.frame === 'thin' ? 36 : 0
+    const left = stub ? 86 : Math.max(56, margin),
       width = W - 2 * left
-    const maxImgHeight = print ? 1290 : 1510
+    const maxImgHeight = stub ? 1290 : 1510
     const imgWidth = img
-      ? Math.min(print ? W - 148 : W, (maxImgHeight * img.naturalWidth) / img.naturalHeight)
+      ? Math.min(stub ? W - 148 : W - 2 * margin, (maxImgHeight * img.naturalWidth) / img.naturalHeight)
       : 0
     const imgHeight = img ? Math.round((imgWidth * img.naturalHeight) / img.naturalWidth) : 0
 
@@ -370,43 +382,49 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     const venueText = wrap(venue, locationWidth, 33, '500', 27)
     const locHeight = cityText.h + venueText.h + (city && venue ? 5 : 0)
     const metaHeight = metadata ? Math.max(100, locHeight) + 58 : 0
-    const sheetTop = print ? 38 : 0
-    const captionY = note ? 160 : print ? sheetTop + 45 : imgHeight + 39
-    const photoY = print ? captionY + captionHeight + 34 : 0
+    const sheetTop = stub ? 38 : 0
+    const captionY = note ? 160 : stub ? sheetTop + 45 : margin + imgHeight + 39
+    const photoY = stub ? captionY + captionHeight + 34 : margin
     const ruleY = note
       ? Math.max(opts.noDate ? 470 : 604, captionY + captionHeight + 78)
-      : print
+      : stub
         ? photoY + imgHeight + 40
         : captionY + captionHeight + 35
     const location = wrap([city, venue].filter(Boolean).join('   /   '), width, 46, '600', 34)
     const locationY = ruleY + (opts.noDate ? 100 : 406)
     const bottom = note
       ? Math.max(1120, locationY + location.h + 176)
-      : ruleY + metaHeight + 94 + (print ? 38 : 0)
+      : ruleY + metaHeight + 94 + (stub ? 38 : 0)
     size(bottom)
-    rect(0, 0, W, H, note ? paper : base)
-    if (print) rect(38, sheetTop, W - 76, H - 2 * sheetTop, paper, 12)
+    rect(0, 0, W, H, ground)
+    if (stub) rect(38, sheetTop, W - 76, H - 2 * sheetTop, stock, 12)
     if (img) c.drawImage(img, (W - imgWidth) / 2, photoY, imgWidth, imgHeight)
     if (note) {
       brand(left, 55, fg, spot)
       if (opts.singleSignature !== false) label(signature, W - left, 81, 28, 580, fg, 'right')
       line(left, 120, W - left, 120, fg, 3)
     }
-    block(head, left, captionY, width, fg)
-    block(tour, left, captionY + head.h + 12, width, secondary)
-    if (print) {
-      c.setLineDash([10, 9])
-      line(62, ruleY, W - 62, ruleY, '#2324249c', 2)
-      c.setLineDash([])
-      for (const x of [38, W - 38]) circle(x, ruleY, 24, base)
+    const align = note ? style.align : 'left'
+    const anchor = align === 'center' ? W / 2 : align === 'right' ? W - left : left
+    block(head, anchor, captionY, width, fg, align)
+    block(tour, anchor, captionY + head.h + 12, width, secondary, align)
+    if (stub) {
+      c.save()
+      if (style.tear === 'dotted') {
+        c.lineCap = 'round'
+        c.setLineDash([1, 15])
+      } else if (style.tear === 'dashed') c.setLineDash([10, 9])
+      line(62, ruleY, W - 62, ruleY, fg + '9c', style.tear === 'dotted' ? 5 : 2)
+      c.restore()
+      for (const x of [38, W - 38]) circle(x, ruleY, 24, ground)
     } else line(left, ruleY, W - left, ruleY, note ? fg : lineColor, note ? 3 : 2)
     if (note) {
       const y = ruleY + 88
       if (!opts.noDate) {
-        label(year + '   /   ' + weekday, left, y, 46, width, fg)
-        text(day + slot, left, y + 238, 230, width, spot, 'left', 'bold')
+        label(year + '   /   ' + weekday, anchor, y, 46, width, fg, align)
+        text(day + slot, anchor, y + 238, 230, width, spot, align, 'bold')
       }
-      block(location, left, locationY, width, fg)
+      block(location, anchor, locationY, width, fg, align)
       line(left, H - 85, W - left, H - 85, fg, 3)
       return
     }
@@ -918,13 +936,13 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
     }
   }
   try {
-    if (shows.length === 1 && ['print', 'stub', 'type'].includes(layout)) await single(layout)
+    if (shows.length === 1 && Object.hasOwn(singleControls, layout)) await single()
     else await { tickets, journal, wall }[layout]()
     if (cancelled()) return
     const blob = await new Promise((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail(Error('Canvas export failed'))), 'image/jpeg', 0.95),
     )
-    return { blob, ...outputSize, regions }
+    return { blob, ...outputSize, regions, singleColors: singleInks }
   } finally {
     canvas.width = canvas.height = 1
   }

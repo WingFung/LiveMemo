@@ -88,10 +88,9 @@ const styles = {
   tickets: ['票根', '每场一张票，连演的每一天单独留念'],
   journal: ['年表', '按时间排列，保留演出名和音乐节阵容'],
 }
-const singleStyles = {
-  print: ['原幅', '完整保留海报，信息区配色取自原图'],
-  stub: ['海报票根', '纸质票根，演出信息与海报分区展示'],
-  type: ['纯文字', '只用艺人、演出名和场次排版'],
+const layoutIcons = {
+  print: 'Image', stub: 'PosterStub', type: 'TextOnly',
+  wall: 'PosterWall', tickets: 'Stub', journal: 'Timeline',
 }
 function singleImage(s) {
   return (view.singleArt?.id === s.id && mediaURL(view.singleArt.key)) || src(s)
@@ -206,10 +205,14 @@ function recommend(shows) {
   return 'wall'
 }
 function currentLayout(shows) {
-  const available = shows.length === 1 ? singleStyles : styles
+  const available = shows.length === 1 ? singleControls : styles
   return Object.hasOwn(available, view.layout) ? view.layout : recommend(shows)
 }
 function designName(layout, style) {
+  if (Object.hasOwn(singleControls, layout)) {
+    const [key] = singleControls[layout]
+    return LiveMemoI18n.t('share.' + key + '.' + style[key])
+  }
   if (layout === 'wall') return LiveMemoI18n.t('share.look.' + style.look)
   if (layout === 'journal') return LiveMemoI18n.t('share.decal.' + style.decal)
   return LiveMemoI18n.t('share.finish.' + style.finish)
@@ -245,7 +248,25 @@ function colorRow(key, label, value, current, reset, swatches) {
     </label>
   </div>`
 }
+function singleDesignPanel(layout, style) {
+  const [key, values] = singleControls[layout]
+  const { ground, stock, accent } = singleColors(layout, style)
+  const options = values.map(value => [value, LiveMemoI18n.t('share.' + key + '.' + value)])
+  const paper = layout === 'stub'
+    ? colorRow('stock', LiveMemoI18n.t('share.paper'), style.stock, stock, 'auto',
+        ticketSwatches.map(([name, hex]) => [name, hex]))
+    : ''
+  return `<div class="single-design">
+    ${formatRow(key, LiveMemoI18n.t('share.' + key), options, style[key])}
+    <div class="wall-colors">
+      ${paper}
+      ${colorRow('ground', LiveMemoI18n.t('share.backgroundColor'), style.ground, ground, 'auto', sheetGrounds)}
+      ${colorRow('accent', LiveMemoI18n.t('share.accentColor'), style.accent, accent, 'auto', wallAccents)}
+    </div>
+  </div>`
+}
 function designPanel(layout, style) {
+  if (Object.hasOwn(singleControls, layout)) return singleDesignPanel(layout, style)
   const choice = (key, value, content, cls = '') =>
     btn(
       'formatChoice:' + key + ':' + value,
@@ -394,10 +415,12 @@ function wallSizeNote(shows, style, plan) {
   const tip = cols ? LiveMemoI18n.t('wall.columns', { cols, label: grid.label }) : LiveMemoI18n.t('wall.reduce')
   return `<p class="grid-note">${LiveMemoI18n.t('wall.overflow')} ${tip}</p>`
 }
+function formatRow(key, name, choices, selected) {
+  return `<div class="format-row"><span>${name}</span><div class="format-seg" role="group" aria-label="${name}">${choices.map(([v, t]) => btn('formatChoice:' + key + ':' + v, t, '', 'aria-pressed="' + (selected === v) + '"')).join('')}</div></div>`
+}
 function typographyPanel(layout, shows, style) {
   const plan = columnPlan(layout, shows, style)
-  const row = (key, name, choices, selected = style[key]) =>
-    `<div class="format-row"><span>${name}</span><div class="format-seg" role="group" aria-label="${name}">${choices.map(([v, t]) => btn('formatChoice:' + key + ':' + v, t, '', 'aria-pressed="' + (selected === v) + '"')).join('')}</div></div>`
+  const row = (key, name, choices, selected = style[key]) => formatRow(key, name, choices, selected)
   const auto = plan.choices.includes(style.columns) ? style.columns : 0
   return `<div class="format-box">
     ${
@@ -501,7 +524,7 @@ function share() {
   const shows = shareList(),
     best = recommend(shows)
   const one = shows.length === 1
-  const choices = Object.fromEntries(Object.keys(one ? singleStyles : styles).map(key => [key, [LiveMemoI18n.t('share.layout.' + key + '.name'), LiveMemoI18n.t('share.layout.' + key + '.desc')]]))
+  const choices = Object.fromEntries(Object.keys(one ? singleControls : styles).map(key => [key, [LiveMemoI18n.t('share.layout.' + key + '.name'), LiveMemoI18n.t('share.layout.' + key + '.desc')]]))
   const layout = currentLayout(shows)
   const style = posterStyle(layout, view.format)
   const plan = columnPlan(layout, shows, style)
@@ -563,15 +586,13 @@ function share() {
       .map(([key, [name]]) =>
         btn(
           'layout:' + key,
-          one
-            ? `<i class="sample ${key}" aria-hidden="true">${picture && key !== 'type' ? `<img src="${picture}" alt="">` : ''}</i>${name}`
-            : ic({ wall: 'PosterWall', tickets: 'Stub', journal: 'Timeline' }[key], 22) + name,
+          ic(layoutIcons[key], 22) + name,
           key === layout ? 'chosen' : '',
           'aria-pressed="' + (key === layout) + '"',
         ),
       )
       .join('')}</div>
-    ${one ? '' : `<div class="design-links">${btn('formatDesign', `<span>${LiveMemoI18n.t('share.style')}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>${LiveMemoI18n.t('share.typography')}</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>`}
+    <div class="design-links">${btn('formatDesign', `<span>${LiveMemoI18n.t('share.style')}</span><span>${designName(layout, style)} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}${btn('formatStart', `<span>${LiveMemoI18n.t('share.typography')}</span><span>${layoutInfo} ${ic('ChevronRight', 15)}</span>`, 'layout-link')}</div>
     <p class="style-tip">${best === layout ? '<b>' + LiveMemoI18n.t('share.recommended') + '</b>' : ''}${one && !picture ? LiveMemoI18n.t('share.addPosterTip') : layout === 'wall' && style.content === 'none' ? LiveMemoI18n.t('wall.hidden') : choices[layout][1]}</p>
     <div class="edit-bar">${tools.map(([a, k, t]) => btn(a, ic(k, 16) + t)).join('')}</div>
     ${btn('export', ic('Share2', 18) + LiveMemoI18n.t('share.exportImage'), 'primary', 'disabled')}
@@ -1011,7 +1032,7 @@ async function shareAction(a, v) {
       if (a === 'singleText') return editSingleCopy(s)
       if (a === 'singleSettings') return singleSettings()
       if (a === 'singleArt') return singlePicker(s, view.layout === 'stub' ? 'stub' : 'print')
-      if (!Object.hasOwn(singleStyles, v)) return
+      if (!Object.hasOwn(singleControls, v)) return
       if (v !== 'type' && !singleImage(s)) return singlePicker(s, v)
     } else if (!Object.hasOwn(styles, v)) return
     if (v === view.layout) return
@@ -1082,6 +1103,13 @@ async function prepareShare() {
     shareBlob = blob
     shareURL = URL.createObjectURL(blob)
     el.src = shareURL
+    // Seed the custom picker with the actual colors sampled from this poster.
+    if (view.design && result.singleColors) {
+      for (const input of document.querySelectorAll('.single-design [data-color]')) {
+        const key = input.dataset.color
+        if (style[key] === 'auto') input.value = result.singleColors[key]
+      }
+    }
     if (layout === 'wall') mountWall(el, result, style)
     else
       $('#sizeHint').textContent = (view.format ? LiveMemoI18n.t('share.exportPrefix') : '') + width + ' × ' + height + ' · ' + LiveMemoI18n.t('share.tapToEnlarge')

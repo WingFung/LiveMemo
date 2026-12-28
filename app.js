@@ -13,6 +13,9 @@ const ic = (n, w = 21) =>
 // Compact inline artwork for the template picker and application settings.
 Object.assign(icons, {
   Globe: '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20"/>',
+  PosterStub:
+    '<path d="M2 5h20v4a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6ZM15 5v14"/>',
+  TextOnly: '<path d="M4 8V4h16v4M12 4v16M8 20h8"/>',
   PosterWall:
     '<rect x="3" y="2.5" width="7.2" height="10.8" rx="1.6"/><rect x="13.8" y="10.7" width="7.2" height="10.8" rx="1.6"/><rect x="3" y="16.6" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/><rect x="13.8" y="2.5" width="7.2" height="4.9" rx="1.3" fill="currentColor" fill-opacity=".16"/>',
   Stub: '<g transform="rotate(-12 12 12)"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v3a2.5 2.5 0 0 0 0 5v3A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-3a2.5 2.5 0 0 0 0-5v-3A1.5 1.5 0 0 1 4 5Z"/><path d="M15.5 5.5V7m0 4v2m0 4v1.5M8 10h4m-4 4h2"/></g>',

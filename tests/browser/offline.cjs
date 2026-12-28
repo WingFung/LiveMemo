@@ -1,6 +1,7 @@
 // Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
 const assert = require('node:assert/strict')
 const checkYears = require('./years.cjs')
+const checkSingleShare = require('./single.cjs')
 const checkReminders = require('./reminders.cjs')
 const narrowLayout = require('./narrow.cjs')
 const { chromium } = require('playwright')
@@ -172,6 +173,7 @@ async function run() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     await checkYears(browser, url)
+    await checkSingleShare(browser, url)
     await checkReminders(browser, url)
     for (const [locale, expected] of Object.entries({
       'zh-SG': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko', 'fr-FR': 'en',

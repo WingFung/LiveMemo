@@ -1677,35 +1677,6 @@ a#download {
 .proof img:not([src]) {
   opacity: 0;
 }
-.template-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.template-strip button {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.79rem;
-}
-.template-strip .chosen {
-  font-weight: 700;
-  color: var(--theme-ink);
-}
-.sample {
-  width: 40px;
-  height: 49px;
-  position: relative;
-  display: block;
-  border-radius: 5px;
-  background: #20212d;
-  overflow: hidden;
-}
-.chosen .sample {
-  outline: 2px solid var(--theme);
-  outline-offset: 2px;
-}
 .style-tip {
   margin: 10px 0 6px;
   color: var(--muted);
@@ -1754,25 +1725,15 @@ a#download {
   background: var(--bg);
   padding-block: 6px;
 }
-.studio .template-strip {
+.template-strip {
+  display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-.studio:not(.solo) .template-strip button {
+.template-strip button {
   min-height: 48px;
   gap: 7px;
   font-size: 0.87rem;
-}
-@media (max-width: 360px) {
-  .studio:not(.solo) .template-strip button {
-    gap: 4px;
-    font-size: 0.8rem;
-  }
-}
-.studio .template-strip button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
   background: #eeefec;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -1780,47 +1741,18 @@ a#download {
   color: #454747;
   font-weight: 500;
 }
-.studio .template-strip .chosen {
+.template-strip .chosen {
   border-color: var(--theme-ink);
   background: var(--tint);
   color: var(--theme-ink);
   font-weight: bold;
 }
-.studio .sample {
-  width: 22px;
-  height: 30px;
-  border-radius: 2px;
-  outline: none;
-  flex: none;
-}
-.studio .sample img {
-  width: 100%;
-  height: 75%;
-  object-fit: cover;
-}
-.sample.print {
-  background: linear-gradient(#94999a 0 74%, #22272a 74%);
-}
-.sample.stub {
-  border: 1px solid #c2bfb6;
-  padding: 4px 1px 0;
-  background: linear-gradient(#fffefa 0 20%, #a6aaa3 20% 76%, #fffefa 76%);
-}
-.sample.type {
-  border: 1px solid #c2bfb6;
-  background: linear-gradient(
-    #fffffd 16%,
-    #2c3233 16% 29%,
-    #fffefa 29% 36%,
-    #868586 36% 43%,
-    #fffefa 43% 60%,
-    #ce5626 60% 79%,
-    #fffefa 79%
-  );
-}
 @media (max-width: 365px) {
-  .studio .template-strip button {
-    font-size: 0.74rem;
+  .solo:lang(ko) .template-strip {
+    grid-template-columns: 1fr 1.2fr 1fr;
+  }
+  .template-strip button {
+    font-size: 0.8rem;
     gap: 4px;
   }
   .solo .edit-bar button {
@@ -1829,7 +1761,17 @@ a#download {
 }
 
 .solo .proof {
-  height: clamp(250px, 53dvh, 620px);
+  height: clamp(210px, calc(100dvh - 420px - var(--safe) - env(safe-area-inset-top)), 620px);
+}
+.single-design .format-row {
+  margin-inline: 11px;
+}
+.single-design .format-seg button {
+  flex: 1;
+}
+.single-design .wall-colors {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
 }
 #modal [data-a^='localArt:'] img {
   width: 100%;

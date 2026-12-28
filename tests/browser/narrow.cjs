@@ -125,7 +125,7 @@ module.exports = async function narrowLayout() {
       }
       const format = posterStyle(layout)
       show('share', { ...props, format }, layout + '-format')
-      if (!single) show('share', { ...props, format, design: true }, layout + '-style')
+      show('share', { ...props, format, design: true }, layout + '-style')
     }
   }
   return errors
