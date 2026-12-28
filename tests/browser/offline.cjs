@@ -141,8 +141,9 @@ async function checkHome(page, lang) {
       const errors = []
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       const brand = bounds('.home-head .brand')
-      const button = bounds('.home-head [data-a=grid]')
-      if (document.querySelectorAll('.home-head button').length !== 3) errors.push('home actions')
+      const button = bounds('.home-head .switch')
+      if (document.querySelectorAll('.home-head .switch button').length !== 2 ||
+          button.right > bounds('.home-head [data-a=search]').left) errors.push('grid controls')
       if (brand.right > button.left || brand.height > 30) errors.push('brand')
       if (bounds('.home-head .icon:last-child').right > innerWidth) errors.push('filter')
       if ((bounds('.home-share span').width > 0) !== (innerWidth >= 360)) errors.push('label')

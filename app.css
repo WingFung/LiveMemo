@@ -135,6 +135,12 @@ small,
   align-items: center;
   margin-right: -10px;
 }
+.home-head .switch {
+  flex: none;
+}
+.home-head .switch button {
+  min-width: clamp(31px, 9vw, 35px);
+}
 .home-share {
   white-space: nowrap;
   gap: 5px;
@@ -164,6 +170,9 @@ small,
   }
 }
 @media (max-width: 389px) {
+  .home-head .icon {
+    width: 40px;
+  }
   .hero .home-share {
     font-size: 0.76rem;
     padding: 0 9px;

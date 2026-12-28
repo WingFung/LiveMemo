@@ -373,11 +373,18 @@ function home() {
   if (!tags.length && view.jumpYear && !groups.has(view.jumpYear)) groups.set(view.jumpYear, [])
   if (!groups.size) groups.set(db.year, [])
   const ascending = homeOrder() === 'asc'
-  const gridLabel = LiveMemoI18n.t(db.dense ? 'home.twoColumns' : 'home.compact')
+  const grid = (columns, glyph, key) => {
+    const active = db.dense === (columns === 4)
+    const label = esc(LiveMemoI18n.t(key))
+    return btn('grid:' + columns, ic(glyph, 18), active ? 'on' : '',
+      `aria-label="${label}" title="${label}" aria-pressed="${active}"`)
+  }
   const filterLabelText = LiveMemoI18n.t('filter.title')
   return `<header class="home-head"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LiveMemo</div>
     <div class="end">
-      ${btn('grid', ic(db.dense ? 'LayoutGrid' : 'Grid3X3', 22), 'icon', `aria-label="${gridLabel}" title="${gridLabel}"`)}
+      <div class="switch" role="group" aria-label="${LiveMemoI18n.t('home.view')}">
+        ${grid(2, 'LayoutGrid', 'home.twoColumns')}${grid(4, 'Grid3X3', 'home.compact')}
+      </div>
       ${icon('search', 'Search', LiveMemoI18n.t('home.search'))}
       ${btn('filter', ic('SlidersHorizontal', 22), 'icon', `aria-haspopup="dialog" aria-label="${filterLabelText}" title="${filterLabelText}"`)}
     </div></header>
@@ -1386,7 +1393,8 @@ document.addEventListener('click', async (e) => {
       go('home', view.page === 'detail' ? { jumpYear: db.year } : {})
       break
     case 'grid':
-      db.dense = !db.dense
+      if (db.dense === (v === '4')) return
+      db.dense = v === '4'
       if (!(await save())) return
       go('home', { jumpYear: view.jumpYear, y: scrollY }, true)
       break
