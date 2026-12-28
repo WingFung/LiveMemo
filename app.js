@@ -401,13 +401,12 @@ function homeYear(year, arr) {
 }
 function homeCard(s) {
   const name = s.artist
-  const titleClass = name.length > 10 ? 'clip long' : 'clip'
   return btn(
     'detail:' + s.id,
     cover(s) +
       (db.dense
         ? `<small>${md(s.start)} ${esc(s.city)}</small>`
-        : `<strong class="${titleClass}">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
+        : `<strong class="clip">${esc(name)}</strong><span class="subtitle clip">${esc(sub(s)) || '&nbsp;'}</span><div class="caption between"><span class="red">${esc(when(s))}</span>${esc(s.city)}</div>${statusOf(s) !== '已参加' ? '<span class="flag">' + esc(filterLabel('status', statusOf(s))) + '</span>' : ''}`),
     'card',
     `aria-label="${esc(name + ' ' + sub(s) + ' ' + when(s) + ' ' + s.city)}"`,
   )

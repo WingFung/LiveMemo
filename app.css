@@ -388,9 +388,6 @@ header i,
   margin-top: 8px;
   line-height: 1.4;
 }
-.card .long {
-  font-size: clamp(0.8rem, 3.58vw, 1rem);
-}
 .caption,
 .subtitle {
   font-size: 0.875rem;
@@ -853,9 +850,6 @@ select {
   .card strong {
     font-size: 0.93rem;
   }
-  .card .long {
-    font-size: 0.78rem;
-  }
   .switch button {
     min-width: 33px;
   }
@@ -1241,10 +1235,6 @@ dialog .controls {
   }
 }
 @media (max-width: 350px) {
-  .card .long {
-    font-size: 0.75rem;
-    letter-spacing: -0.04em;
-  }
   .hero small {
     margin-left: 5px;
   }
@@ -1260,9 +1250,6 @@ dialog .controls {
 }
 .card strong {
   font-kerning: normal;
-}
-.card .long {
-  letter-spacing: -0.04em;
 }
 .row small {
   max-width: 40%;
@@ -1531,9 +1518,6 @@ a#download {
   }
   .yearpick {
     gap: 1px;
-  }
-  .card .long {
-    font-size: 0.75rem;
   }
   .home-head .switch button {
     min-width: 31px;
