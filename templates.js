@@ -921,8 +921,8 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
       text(tied ? LiveMemoI18n.t('wall.each', { count: n }) : meCount('recap.showCount', n), 998, y + 67, 33, 120, footerInk, 'right', 'bold')
     } else {
       const metrics = [
-        [artists.length, LiveMemoI18n.t('recap.artists'), 'ARTISTS'],
         [shows.length, LiveMemoI18n.t('recap.shows'), 'SHOWS'],
+        [artists.length, LiveMemoI18n.t('recap.artists'), 'ARTISTS'],
         ...(!opts.noCity ? [[cities.length, LiveMemoI18n.t('recap.cities'), 'CITIES']] : []),
       ]
       const cell = 984 / metrics.length

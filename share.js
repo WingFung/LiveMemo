@@ -223,8 +223,8 @@ function wallContentHint(content) {
   if (content === 'favorite') return LiveMemoI18n.t(counts(shareList()).length ? 'share.favoriteHint' : 'share.noArtistsHint')
   const shows = shareList()
   return [
-    LiveMemoI18n.t('share.statArtists', { count: counts(shows).length }),
     LiveMemoI18n.t('share.statShows', { count: shows.length }),
+    LiveMemoI18n.t('share.statArtists', { count: counts(shows).length }),
     ...(db.options.noCity ? [] : [LiveMemoI18n.t('share.statCities', { count: counts(shows, false).length })]),
   ].join(' · ')
 }

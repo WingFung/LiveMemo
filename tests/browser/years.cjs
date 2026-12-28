@@ -60,6 +60,8 @@ module.exports = async function checkYears(browser, url) {
     // A future show leads the wall, but new entries and the recap start in the local year.
     await click('recap')
     assert.equal(await page.innerText('.yearpick i'), '2025')
+    assert.deepEqual(await page.locator('.recap-stats .metrics div').allTextContents(),
+      ['3场演出', '2组艺人', '2座城市'])
     await click('add')
     await click('manual')
     await page.click('#pick-start')
@@ -106,6 +108,10 @@ module.exports = async function checkYears(browser, url) {
     await page.waitForFunction(() => !busy && !modal.open)
     assert.equal(await page.innerText('.yearpick i'), '2025')
     await page.click('.recap-stats .home-share')
+    await checkShare(2025, ['b', 'c', 'd'])
+    await click('formatDesign')
+    assert.equal(await page.innerText('.wall-footer-head small'), '3 场演出 · 2 组艺人 · 2 座城市')
+    await click('formatCancel')
     await checkShare(2025, ['b', 'c', 'd'])
     await page.goBack()
     await page.goBack()

@@ -570,8 +570,8 @@ function recap() {
   const lead = tied > 1 ? LiveMemoI18n.t('recap.tied', {count: tied}) : first
   const metrics = [
     [shows.length, LiveMemoI18n.t('recap.shows')],
-    [cities.length, LiveMemoI18n.t('recap.cities')],
     [artists.length, LiveMemoI18n.t('recap.artists')],
+    [cities.length, LiveMemoI18n.t('recap.cities')],
   ]
   return (
     head(LiveMemoI18n.t('recap.title')) +
