@@ -767,7 +767,7 @@ function datePicker(key) {
     if (limit < max) max = limit
   }
   const now = today()
-  const initial = input.value || (isEnd ? start.value : db.year + now.slice(4))
+  const initial = input.value || (isEnd ? start.value : now)
   const months = LiveMemoI18n.t('calendar.monthNames').split('|')
   const weekdays = LiveMemoI18n.t('calendar.weekdays').split('|')
   const option = (v, label) => `<option value="${v}">${label}</option>`
@@ -1476,10 +1476,10 @@ document.addEventListener('click', async (e) => {
       break
     case 'add':
     case 'recap':
-      go(a, { year: visibleYear() })
+    case 'paste':
+      go(a, { year: new Date().getFullYear() })
       break
     case 'me':
-    case 'paste':
     case 'copy':
       go(a)
       break
