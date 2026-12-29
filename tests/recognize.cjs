@@ -83,7 +83,7 @@ test('calendar validation, range rollover, time and numbered rows', () => {
   })
   check('2.18 乐队《春天》成都（日场）', { start: '2026-02-18', slot: '日场' })
   check('8月3日至5日 乐队「夏」南京', { end: '2026-08-05' })
-  for (const date of ['02.29', '2.30', '13.4', '4/1-3/31', '2.1、2.3', '2026-03-01 至 2029-03-01', '']) {
+  for (const date of ['02.29', '2.30', '13.4', '4/1-3/31', '2.1 2.3', '2.3、2.1', '2.1–3、2.3', '2026-03-01 至 2029-03-01', '']) {
     const { s, issues } = parse('乐队《春》上海 ' + date)
     assert.ok(issues.length, date)
     assert.equal(s.artist, '乐队')
@@ -169,4 +169,13 @@ test('Korean dates, sessions and festival lineups retain the shared record forma
   check('푸른 페스티벌 (노을밴드, 하늘합창단) 서울 5월 2일~4일', {
     picks: ['노을밴드', '하늘합창단'], start: '2026-05-02', end: '2026-05-04',
   })
+})
+
+test('comma-separated dates expand only the requested festival days', () => {
+  const { s, issues } = parse('COUNTDOWN JAPAN 26/27 東京 12.26–27、12.29–31')
+  assert.equal(issues.length, 0, issues.join())
+  assert.equal(s.artist, 'COUNTDOWN JAPAN 26/27')
+  assert.deepEqual([...s.selectedDates], ['26','27','29','30','31'].map(d => '2026-12-' + d))
+  const cross = parse('乐队《巡演》上海 12.31, 1.2')
+  assert.deepEqual([...cross.s.selectedDates], ['2026-12-31', '2027-01-02'])
 })

@@ -99,7 +99,7 @@ module.exports = async function narrowLayout() {
     for (const open of [filterSheet, yearSheet, editSignature, installSheet, languageSheet, themeSheet]) dialog(open)
     draft = blank()
     show('edit', {}, 'new')
-    dialog(() => datePicker('start'), 'date')
+    dialog(() => datePicker(), 'date')
     draft = structuredClone(first)
     for (const page of ['memory', 'detail', 'edit']) show(page, { id: first.id })
     dialog(() => {

@@ -3356,3 +3356,107 @@ dialog.reminder-dialog {
 #ticketReview .review-footer .primary {
   width: 54%;
 }
+
+/* Multi-date entry and date adjustments */
+.date-field .date-control {
+  height: auto;
+  min-height: 49px;
+  padding-block: 10px;
+  gap: 8px;
+  white-space: normal;
+}
+.date-field .date-control svg { display: block }
+.date-mode.seg { margin: 4px 0 12px }
+.date-picker .date-mode .on {
+  background: white;
+  color: var(--theme-ink);
+}
+.date-picker .cal {
+  margin: 12px 0;
+}
+.date-picker .cal button {
+  max-width: min(42px, 100% - 3px);
+  min-height: 34px;
+  border-radius: 12px;
+}
+.date-summary {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.date-summary .pill {
+  padding: 8px 10px;
+  background: none;
+  color: var(--theme-ink);
+}
+.date-summary .flex { gap: 2px }
+.date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 92px;
+  overflow: auto;
+}
+.date-summary.multiple { min-height: 126px }
+.date-summary.multiple .date-chips { margin: 7px 0 10px }
+.date-chips button {
+  background: var(--tint);
+  color: var(--theme-ink);
+  border-radius: 9px;
+  gap: 3px;
+  padding: 9px 6px;
+  font-size: .81rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#applyDates {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: 0;
+  box-shadow: 0 10px 0 10px var(--bg);
+}
+@media (max-height: 690px) {
+  dialog:has(.date-picker) {
+    max-height: 97dvh;
+    padding-block: 0 calc(8px + var(--safe));
+  }
+  dialog:has(.date-picker) header { min-height: 44px }
+  .date-mode.seg { margin: 0 0 4px }
+  .date-mode.seg button { min-height: 32px }
+  .date-picker .cal { margin: 4px 0; row-gap: 1px }
+  .date-picker .cal small { height: 24px; aspect-ratio: auto }
+  .date-picker .cal button { max-width: 35px }
+  .date-summary { padding-top: 0 }
+  .date-summary.multiple { min-height: 0 }
+  .date-summary.multiple .date-chips { margin: 2px 0 4px; max-height: 76px }
+  .date-chips button { padding: 8px 5px }
+  #applyDates { margin-top: 8px; min-height: 44px }
+}
+.date-changes { max-height: 45dvh; overflow: auto }
+.date-changes h3 { margin: 14px 0 4px }
+.date-changes p { color: var(--muted); line-height: 1.7 }
+.split-dates .grid-date { white-space: normal }
+.split-dates .caption {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.split-dates .caption .red { text-wrap: balance }
+
+.date-field label { margin: 0 }
+.date-field { margin: 16px 0 }
+.daytabs { position: relative }
+.compact-days button {
+  flex: 1 0 52px;
+  flex-direction: column;
+  padding: 8px 2px;
+  font-size: .85rem;
+  gap: 2px;
+}
+.compact-days button span {
+  font-size: .68rem;
+  letter-spacing: .04em;
+}
+@media (max-width: 359px) {
+  .compact-days { gap: 4px }
+  .compact-days button { flex-basis: 48px }
+}

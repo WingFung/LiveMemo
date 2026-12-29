@@ -15,21 +15,23 @@ const byDate = (a, b) =>
   a.start.localeCompare(b.start) ||
   ['', '日场', '夜场'].indexOf(a.slot) - ['', '日场', '夜场'].indexOf(b.slot)
 function separate(s) {
-  const ds = dates(s)
+  const { selectedDates, ...show } = s
+  const ds = selectedDates || dates(s)
   if (ds.length > 366 || !ds.length) throw Error(LiveMemoI18n.t('app.dates'))
   return ds.map((start, i) => ({
-    ...s,
-    id: i ? s.id + '_' + i : s.id,
+    ...show,
+    id: i ? uid() : s.id,
     gid: s.gid || s.id,
     start,
     end: start,
     status: statusOf({ ...s, start }),
   }))
 }
-function cards(items, grouping = 'merged') {
+function cards(items, grouping = 'merged', acrossYears = false) {
   if (grouping === 'separate') return [...items].sort(byDate).map(s => ({ ...s, members: [s] }))
   const groups = [],
-    last = new Map()
+    last = new Map(),
+    linked = new Map()
   for (const s of [...items].sort(byDate)) {
     const k = JSON.stringify([
       s.title || s.picks ? null : s.gid || s.id,
@@ -38,17 +40,22 @@ function cards(items, grouping = 'merged') {
       s.title,
       s.venue,
       s.slot,
-      yearOf(s),
+      acrossYears ? null : yearOf(s),
     ])
-    const prev = last.get(k)
-    if (prev && Date.parse(s.start) - Date.parse(prev.end) === 86400000) {
+    // An explicit run can skip dates. Separate entries still merge only on adjacent days.
+    const run = s.gid && JSON.stringify([k, s.gid])
+    const sameRun = run && linked.get(run)
+    const prev = sameRun || last.get(k)
+    if (sameRun || (prev && yearOf(s) === yearOf(prev) && Date.parse(s.start) - Date.parse(prev.end) === 86400000)) {
       prev.end = s.start
       prev.members.push(s)
+      last.set(k, prev)
     } else {
       const card = { ...s, members: [s] }
       groups.push(card)
       last.set(k, card)
     }
+    if (run) linked.set(run, last.get(k))
   }
   return groups
 }

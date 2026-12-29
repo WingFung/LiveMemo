@@ -137,24 +137,36 @@ function concertReader(year, items = []) {
       issues.push('缺日期')
       return text
     }
-    if (matches.length > 1) issues.push('请核对多个日期')
-    const m = matches.at(-1)
-    const y = Number(m[1] || year),
-      mo = +m[2]
-    const start = iso(y, mo, +m[3])
-    const end = m[6]
-      ? iso(Number(m[4] || (mo === 12 && +m[5] === 1 ? y + 1 : y)), +(m[5] || mo), +m[6])
-      : start
-    if (validDate(start)) s.start = start
-    if (
-      s.start &&
-      validDate(end) &&
-      end >= start &&
-      Date.parse(end) - Date.parse(start) <= 365 * 86400000
-    )
+    const offset = m => m.index + (/^\d/.test(m[0]) ? 0 : 1)
+    // Only combine explicit comma-separated dates. Other matches may be part of the title.
+    const list = matches.every((m, i) => !i || /^\s*[、,，]\s*$/.test(
+      text.slice(matches[i - 1].index + matches[i - 1][0].length, offset(m))))
+    if (!list) issues.push('请核对多个日期')
+    const ranges = list ? matches : matches.slice(-1)
+    const selected = []
+    for (const part of ranges) {
+      const mo = +part[2]
+      const previous = s.end
+      const y = Number(part[1] || (previous ? +previous.slice(0, 4) +
+        Number(previous.slice(5, 7) === '12' && mo === 1) : year))
+      const start = iso(y, mo, +part[3])
+      const end = part[6]
+        ? iso(Number(part[4] || (mo === 12 && +part[5] === 1 ? y + 1 : y)), +(part[5] || mo), +part[6])
+        : start
+      if (!s.start && validDate(start)) s.start = start
+      if (!validDate(start) || !validDate(end) || end < start || start <= previous ||
+          Date.parse(end) - Date.parse(s.start) > 365 * 86400000) {
+        issues.push('日期有误')
+        break
+      }
       s.end = end
-    else issues.push('日期有误')
-    const begin = m.index + (/^\d/.test(m[0]) ? 0 : 1)
+      if (ranges.length > 1)
+        for (let d = Date.parse(start); d <= Date.parse(end); d += 86400000)
+          selected.push(new Date(d).toISOString().slice(0, 10))
+    }
+    if (selected.length) s.selectedDates = selected
+    const m = ranges.at(-1)
+    const begin = offset(ranges[0])
     const tail = text
       .slice(m.index + m[0].length)
       .replace(/^\s*\(\s*(?:周|星期|礼拜)?[一二三四五六日天月火水木金土월화수목금토일]\s*\)/, ' ')
