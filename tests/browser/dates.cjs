@@ -104,6 +104,29 @@ module.exports = async function checkDates(browser, url) {
     assert.deepEqual(await page.evaluate(() =>
       readList('COUNTDOWN JAPAN 26/27 東京 12.26–27、12.29–31').map(row => row.s.start)),
       expected.map(d => d.replace('2026', '2027')))
+    // A future show can lead the home grid without changing the calendar's default.
+    const calendarDate = () => page.evaluate(() => [db.year, view.m])
+    await click('home')
+    assert.equal(await page.innerText('.current-year .year'), '2027')
+    await click('calendar')
+    assert.deepEqual(await calendarDate(), [2026, 12])
+    assert.equal(await page.innerText('.cal [aria-current=date]'), '31')
+    await click('years')
+    await click('year:2027')
+    await page.waitForFunction(() => !busy && !modal.open)
+    await click('month:1')
+    assert.deepEqual(await calendarDate(), [2027, 1])
+    assert.equal(await page.locator('.cal [aria-current=date]').count(), 0)
+    await click('day:2027-01-02')
+    await click('calendar:1')
+    assert.deepEqual(await calendarDate(), [2027, 1])
+    await click('calendar')
+    assert.deepEqual(await calendarDate(), [2026, 12])
+    // Local midnight in Tokyo, while UTC is still December.
+    await page.clock.setFixedTime(new Date('2027-01-01T00:01:00+09:00'))
+    await click('calendar')
+    assert.deepEqual(await calendarDate(), [2027, 1])
+    assert.equal(await page.innerText('.cal [aria-current=date]'), '1')
     assert.deepEqual(errors, [])
     console.log('Offline date selection, group edits, history, calendar gaps and New Year passed')
   } finally { await context.close() }

@@ -949,6 +949,11 @@ dialog .controls {
   display: grid;
   place-items: center;
 }
+.month .cal [aria-current='date'] {
+  outline: 2px solid var(--theme-ink);
+  outline-offset: 1px;
+  font-weight: 600;
+}
 .cal .event {
   background: var(--theme);
   color: var(--on-theme);

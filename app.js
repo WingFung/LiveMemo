@@ -454,10 +454,6 @@ function syncHomeYear() {
 }
 window.addEventListener('scroll', syncHomeYear, { passive: true })
 window.addEventListener('resize', syncHomeYear)
-function visibleYear() {
-  syncHomeYear()
-  return currentYearSection ? +currentYearSection.dataset.year : db.year
-}
 function filterSheet() {
   let groups = {
     type: [LiveMemoI18n.t('filter.type'), ['演唱会', '音乐节']],
@@ -570,20 +566,23 @@ function compactMonth(name) {
   return LiveMemoI18n.getLocale() === 'en' ? name.slice(0, 3) : name
 }
 function calendar() {
-  let m = view.m || month(today()),
+  const now = today()
+  const m = view.m || month(now),
     items = yearItems().filter((s) => month(s.start) === m),
     all = days(items)
   const monthName = LiveMemoI18n.t('calendar.monthNames').split('|')[m - 1]
   let cells = '<span></span>'.repeat((new Date(db.year, m - 1, 1).getDay() + 6) % 7)
   for (let i = 1; i <= new Date(db.year, m, 0).getDate(); i++) {
     let day = `${db.year}-${pad(m)}-${pad(i)}`
+    const current = day === now ? 'aria-current="date"' : ''
     cells += all.includes(day)
       ? btn(
           'day:' + day,
           i,
           'event ' + (!items.some((s) => s.start === day && statusOf(s) === '已参加') ? 'future' : ''),
+          current,
         )
-      : `<span>${i}</span>`
+      : `<span ${current}>${i}</span>`
   }
   return (
     head(LiveMemoI18n.t('calendar.title')) +
@@ -1408,9 +1407,12 @@ document.addEventListener('click', async (e) => {
       })
       break
     case 'month':
-    case 'calendar':
-      go('calendar', { year: visibleYear(), m: +v || month(today()) }, a === 'month')
+    case 'calendar': {
+      // Only explicit month links inherit the year of the show or recap.
+      const now = today()
+      go('calendar', v ? { m: +v } : { year: +now.slice(0, 4), m: month(now) }, a === 'month')
       break
+    }
     case 'months':
       sheet(
         LiveMemoI18n.t('calendar.chooseMonth'),
