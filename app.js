@@ -565,12 +565,20 @@ function collection(v) {
 function compactMonth(name) {
   return LiveMemoI18n.getLocale() === 'en' ? name.slice(0, 3) : name
 }
+function shiftCalendarMonth(step) {
+  const target = new Date(Date.UTC(db.year, (view.m || month(today())) - 1 + step, 1))
+  const year = target.getUTCFullYear()
+  if (year < 1900 || year > 2199) return
+  go('calendar', { year, m: target.getUTCMonth() + 1 }, true)
+}
 function calendar() {
   const now = today()
   const m = view.m || month(now),
     items = yearItems().filter((s) => month(s.start) === m),
     all = days(items)
   const monthName = LiveMemoI18n.t('calendar.monthNames').split('|')[m - 1]
+  const arrow = (step, glyph, label, disabled) =>
+    btn('shiftMonth:' + step, ic(glyph, 22), 'icon', `aria-label="${label}" ${disabled ? 'disabled' : ''}`)
   let cells = '<span></span>'.repeat((new Date(db.year, m - 1, 1).getDay() + 6) % 7)
   for (let i = 1; i <= new Date(db.year, m, 0).getDate(); i++) {
     let day = `${db.year}-${pad(m)}-${pad(i)}`
@@ -586,7 +594,7 @@ function calendar() {
   }
   return (
     head(LiveMemoI18n.t('calendar.title')) +
-    `<section class="panel month"><div class="between"><div class="flex">${btn('months', '<h1>' + compactMonth(monthName) + '</h1>' + ic('ChevronDown', 15), '', `aria-label="${monthName}"`)}<small>${LiveMemoI18n.t(items.length === 1 ? 'calendar.countOne' : 'calendar.count', {count: items.length})}</small></div><div>${icon('month:' + (m === 1 ? 12 : m - 1), 'ChevronLeft', LiveMemoI18n.t('calendar.previous'))}${icon('month:' + (m === 12 ? 1 : m + 1), 'ChevronRight', LiveMemoI18n.t('calendar.next'))}</div></div>
+    `<section class="panel month"><div class="between"><div class="flex">${btn('months', '<h1>' + compactMonth(monthName) + '</h1>' + ic('ChevronDown', 15), '', `aria-label="${monthName}"`)}<small>${LiveMemoI18n.t(items.length === 1 ? 'calendar.countOne' : 'calendar.count', {count: items.length})}</small></div><div>${arrow(-1, 'ChevronLeft', LiveMemoI18n.t('calendar.previous'), db.year === 1900 && m === 1)}${arrow(1, 'ChevronRight', LiveMemoI18n.t('calendar.next'), db.year === 2199 && m === 12)}</div></div>
  <div class="cal">${LiveMemoI18n.t('calendar.weekdays').split('|').map((c) => '<small>' + c + '</small>').join('')}${cells}</div><div class="legend"><span class="red">●</span> ${LiveMemoI18n.t('calendar.attended')}　<b>●</b> ${LiveMemoI18n.t('calendar.other')}</div></section><h2>${LiveMemoI18n.t('calendar.thisMonth')}</h2>${items.length ? list(items) : '<p class="notice">' + LiveMemoI18n.t('calendar.empty') + '</p>' + btn('months', LiveMemoI18n.t('calendar.chooseMonth'), 'plain')}`
   )
 }
@@ -1406,6 +1414,9 @@ document.addEventListener('click', async (e) => {
         [a]: v || true,
       })
       break
+    case 'shiftMonth':
+      shiftCalendarMonth(+v)
+      break
     case 'month':
     case 'calendar': {
       // Only explicit month links inherit the year of the show or recap.
@@ -1665,7 +1676,7 @@ document.addEventListener(
     let dx = e.changedTouches[0].clientX - swipe.clientX,
       dy = e.changedTouches[0].clientY - swipe.clientY
     if (Math.abs(dx) > 65 && Math.abs(dx) > 2 * Math.abs(dy))
-      go('calendar', { m: (((view.m || month(today())) + (dx < 0 ? 0 : 10)) % 12) + 1 }, true)
+      shiftCalendarMonth(dx < 0 ? 1 : -1)
   },
   { passive: true },
 )
