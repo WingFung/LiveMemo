@@ -61,7 +61,7 @@ module.exports = async function checkYears(browser, url) {
     await click('recap')
     assert.equal(await page.innerText('.yearpick i'), '2025')
     assert.deepEqual(await page.locator('.recap-stats .metrics div').allTextContents(),
-      ['3场演出', '2组艺人', '2座城市'])
+      ['3场演出', '2组艺人', '2地图座城市'])
     await click('add')
     await click('manual')
     await page.click('#pick-start')

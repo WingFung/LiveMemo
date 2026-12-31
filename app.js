@@ -525,8 +525,8 @@ function detail(s) {
         )
       : '') +
     `<section class="paper"><h1>${esc(s.artist)}</h1><p class="muted">${esc(s.title.startsWith(s.artist + ' ') ? s.title.slice(s.artist.length) : s.title)}</p>${daytab}
- ${btn('city:' + s.city, ic('MapPin', 19) + esc(s.city + '　·　' + (s.venue || LiveMemoI18n.t('detail.venuePending'))), 'row')}
- ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${esc(when(s))}　${LiveMemoI18n.t('detail.weekdays').split('|')[new Date(d).getUTCDay()]}</span><b class="red small">${esc(filterLabel('status', statusOf(s)))}</b>`, 'row')}
+ ${venueMaps.detail(s)}
+ ${btn('calendar:' + month(d), ic('CalendarDays', 19) + `<span class="grow">${yearOf(s)}.${esc(when(s))}${s.startTime ? ' · ' + esc(s.startTime) : ''}　${LiveMemoI18n.t('detail.weekdays').split('|')[new Date(d).getUTCDay()]}</span><b class="red small">${esc(filterLabel('status', statusOf(s)))}</b>`, 'row')}
  ${btn('adjustDates:' + s.id, ic('CalendarCheck', 19) + `<span class="grow">${LiveMemoI18n.t('dates.adjust')}</span><small>${meCount('me.showCount', siblings.length)}</small>` + ic('ChevronRight', 17), 'row')}
  ${s.picks ? '<h2>' + LiveMemoI18n.t('detail.artistsToSee') + '</h2>' + s.picks.map((a) => row('artist:' + a, 'Music2', a)).join('') : others.length > 1 ? row('artist:' + s.artist, 'Tickets', LiveMemoI18n.t('detail.sameArtist', {count: others.length})) : ''}
  ${!s.venue || s.venue.includes('核对') ? row('edit:' + s.id, 'CircleAlert', LiveMemoI18n.t('detail.checkVenue')) : ''}
@@ -555,6 +555,7 @@ function collection(v) {
   return yearItems().filter(
     (s) =>
       (!v.artist || people(s).includes(v.artist)) &&
+      (!v.visited || (s.city.trim() === v.visited && statusOf(s) === '已参加')) &&
       (!v.city || s.city === v.city) &&
       (!v.next || (s.start >= today() && statusOf(s) === '已购票')) &&
       (!v.todo || !s.venue || s.venue.includes('核对')) &&
@@ -629,7 +630,7 @@ function recap() {
         <small>MY LIVE TOUR　/　${db.year}</small>
         ${shows.some(inTour) ? btn('share', ic('Share2', 15) + LiveMemoI18n.t('recap.share'), 'home-share') : ''}
       </div>
-      <div class="metrics">${metrics.map(([n, label]) => `<div><strong>${n}</strong>${label}</div>`).join('')}</div>
+      <div class="metrics">${metrics.map(([n, label], i) => i === 2 ? venueMaps.cityMetric(n, label) : `<div><strong>${n}</strong>${label}</div>`).join('')}</div>
       ${first ? row('leader', 'Star', LiveMemoI18n.t('recap.leader', {name: lead}), LiveMemoI18n.t(most === 1 ? 'recap.showCountOne' : 'recap.showCount', {count: most})) : ''}
     </section>` +
     (shows.length
@@ -829,7 +830,7 @@ function edit() {
  <label><span id="who">${festival ? LiveMemoI18n.t('edit.festivalName') : LiveMemoI18n.t('edit.artist')}</span><input required name="artist" placeholder="${festival ? LiveMemoI18n.t('edit.festivalHint') : LiveMemoI18n.t('edit.artistHint')}" maxlength="100" value="${esc(s.artist)}"></label>
  <div id="concert" ${festival ? 'hidden' : ''}>${field(LiveMemoI18n.t('edit.title'), 'title', s.title, 'maxlength="200"')}${field(LiveMemoI18n.t('edit.short'), 'short', s.short, 'maxlength="70"')}</div>
  <div id="festival" ${festival ? '' : 'hidden'}>${field(LiveMemoI18n.t('edit.picks'), 'picks', s.picks?.join('、'))}</div>
- ${dateField(s)}
+ ${dateField(s)}${field(venueMaps.t('start'),'startTime',s.startTime,'type="time"')}
  <div class="pair show-status"><label>${LiveMemoI18n.t('edit.status')}<select name="status">${statuses.map((t) => `<option value="${esc(t)}" ${t === (s.start ? statusOf(s) : '已购票') ? 'selected' : ''}>${esc(filterLabel('status', t))}</option>`).join('')}</select></label><label>${LiveMemoI18n.t('edit.slot')}<input name="slot" value="${esc(slotLabel(s.slot) || '')}" placeholder="${LiveMemoI18n.t('edit.slotHint')}"></label>
  </div>
  ${source ? '' : locationFields}
@@ -861,6 +862,7 @@ async function saveEdit(f, scope = '') {
     venue: v.venue.trim(),
     short: fest ? '' : v.short.trim(),
     start: v.start,
+    startTime: v.startTime,
     end: v.end || v.start,
     selectedDates: f.selectedDates || (view.index != null ? draft.selectedDates : undefined),
     slot: v.slot.trim() === slotLabel(draft.slot) ? draft.slot : v.slot.trim(),
@@ -908,6 +910,9 @@ async function saveEdit(f, scope = '') {
   const proposed = existing ? db.items.map((m) => updates.get(m.id) || m) : db.items.concat(parts)
   const conflict = parts.map((m) => duplicate(m, proposed)).find(Boolean)
   if (conflict) return sheet(LiveMemoI18n.t('edit.duplicate'), mini(conflict) + btn('close', LiveMemoI18n.t('edit.continue'), 'plain'))
+  for (const item of parts) {
+    if (item.venuePlace && !venueHost.directPlace(item)) delete item.venuePlace
+  }
   db.items = proposed
   sort()
   filters = {}
@@ -1403,10 +1408,17 @@ document.addEventListener('click', async (e) => {
     case 'year':
       await chooseYear(+v)
       break
+    case 'venueMap':
+      if (s) await venueMaps.open(s)
+      break
+    case 'tourMap':
+      await venueMaps.tour()
+      break
     case 'zoom':
       light(src(s))
       break
     case 'artist':
+    case 'visited':
     case 'city':
     case 'next':
       go('collection', {
@@ -1497,6 +1509,10 @@ document.addEventListener('click', async (e) => {
               }
             : { ...s }
       if (a === 'clone') {
+        delete draft.venuePlace
+        delete draft.concertMedia
+        delete draft.startTime
+        delete draft.timezone
         delete draft.wallCrop
         delete draft.shareLabels
       }

@@ -260,6 +260,9 @@ function verifyState(state) {
   for (const s of [...state.items, ...state.trash]) {
     check(validKey(s.id) && !seen.has(s.id) && (!s.gid || validKey(s.gid)))
     seen.add(s.id)
+    check(s.startTime === undefined || s.startTime === '' || (str(s.startTime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.startTime)))
+    check(s.timezone === undefined || str(s.timezone))
+    check(s.venuePlace === undefined || (venueHost.validPlace(s.venuePlace) && str(s.venuePlace.location)))
     check(s.playlist === undefined || s.playlist === '' || !!playlistURL(s.playlist))
     check([s.note, s.setlist, s.seat, s.label].every((v) => v === undefined || str(v)))
     check(
@@ -410,7 +413,7 @@ function restorePage() {
   return (
     topbar(LiveMemoI18n.t('restore.title')) +
     `<div class="panel"><b class="red">${ic('CircleCheck', 18)}　${LiveMemoI18n.t('restore.verified')}</b><h2>${esc(profileName(state))} · ${LiveMemoI18n.t(state.items.length === 1 ? 'restore.showOne' : 'restore.shows', { count: state.items.length })}</h2><small>${stamp(manifest.created)} · ${LiveMemoI18n.t(files.size === 1 ? 'restore.imageOne' : 'restore.images', { count: files.size })}</small></div>
- <div class="switch seg">${['merge', 'select', 'full'].map((m, i) => btn('mode:' + m, ['restore.merge', 'restore.select', 'restore.full'].map(k => LiveMemoI18n.t(k))[i], m === mode ? 'on' : '')).join('')}</div>
+ ${venueMaps.fillButton(state)}<div class="switch seg">${['merge', 'select', 'full'].map((m, i) => btn('mode:' + m, ['restore.merge', 'restore.select', 'restore.full'].map(k => LiveMemoI18n.t(k))[i], m === mode ? 'on' : '')).join('')}</div>
  ${
    mode === 'full'
       ? '<p class="notice">' + LiveMemoI18n.t('restore.fullNotice') + '</p>'
@@ -523,6 +526,12 @@ async function dataAction(a, v) {
     case 'selectAll':
       incoming.selected = new Set(incoming.selected.size ? [] : incoming.state.items.map((s) => s.id))
       render()
+      break
+    case 'fillPlaces':
+      confirmBox(venueMaps.t('fill'),venueMaps.t('explain',{n:venueMaps.patches(incoming.state.items).size}),'applyPlaces')
+      break
+    case 'applyPlaces':
+      await venueMaps.fill()
       break
     case 'applyRestore':
       confirmBox(

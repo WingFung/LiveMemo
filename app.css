@@ -3465,3 +3465,20 @@ dialog.reminder-dialog {
   .compact-days { gap: 4px }
   .compact-days button { flex-basis: 48px }
 }
+
+/* Map actions in the existing detail and annual summary. */
+.venue-row, .venue-link { display:flex; align-items:center; gap:8px; min-height:52px; }
+.venue-row { border-bottom:1px solid var(--line); }
+.map-city { color: var(--theme-ink); max-width:30%; min-height:44px; overflow-wrap:anywhere; }
+.venue-link { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; padding:10px 0; }
+.venue-link small, .venue-link svg { color:var(--theme-ink); flex-shrink:0; }
+.recap-stats .metrics > div:last-child { padding-left:14%; }
+.tour-link { display:flex; flex-direction:column; align-items:flex-start; width:100%; }
+.map-count { display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%; }
+.map-badge { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; font-size:12px; font-weight:600; color:var(--glow); background:#ffffff16; border-radius:12px; padding:4px 6px; }
+@media(max-width:370px) {
+  .recap-stats .metrics div + div { padding-left:10%; }
+  .map-badge { padding:3px 5px; }
+  .map-badge svg { display:none; }
+}
+#editor input[type=time] { appearance:none; min-height:44px; width:100%; }

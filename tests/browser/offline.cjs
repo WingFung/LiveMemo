@@ -1,5 +1,6 @@
 // Requires Playwright and Chrome. Run with node tests/browser/offline.cjs.
 const assert = require('node:assert/strict')
+const checkMaps = require('./maps.cjs')
 const checkDates = require('./dates.cjs')
 const checkWall = require('./wall.cjs')
 const checkYears = require('./years.cjs')
@@ -161,6 +162,7 @@ async function run() {
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
+    await checkMaps(browser, url)
     await checkDates(browser, url)
     await checkWall(browser, url)
     await checkYears(browser, url)

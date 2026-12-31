@@ -7,12 +7,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="LiveMemo" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://photon.komoot.io; img-src 'self' https://tile.openstreetmap.org blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <title>LiveMemo</title>
     <link rel="icon" href="logo.svg" />
     <link rel="apple-touch-icon" href="icon-pine-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="leaflet.css" />
+    <link rel="stylesheet" href="web-map.css" />
     <script defer src="i18n.js"></script>
     <script defer src="i18n-locales.js"></script>
     <script defer src="icons.js"></script>
@@ -30,6 +32,10 @@
     <script defer src="templates.js"></script>
     <script defer src="share.js"></script>
     <script defer src="backup.js"></script>
+    <script defer src="leaflet.js"></script>
+    <script defer src="land.js"></script>
+    <script defer src="venue-model.js"></script>
+    <script defer src="web-map.js"></script>
     <script defer src="offline.js"></script>
   </head>
   <body>
