@@ -1,5 +1,10 @@
 'use strict'
 
+// Same centered 100-unit bookmark path as logo.svg, tinted per template.
+const liveMemoMark = new Path2D(
+  'M-40 -11a5 5 0 0 1 10 0v22a5 5 0 0 1 -10 0ZM-25 -26a5 5 0 0 1 10 0v46a5 5 0 0 1 -10 0ZM-10 -32Q-10 -38 -4 -38H4Q10 -38 10 -32V35Q10 39 7 37L0 29L-7 37Q-10 39 -10 35ZM15 -19a5 5 0 0 1 10 0v42a5 5 0 0 1 -10 0ZM30 -11a5 5 0 0 1 10 0v22a5 5 0 0 1 -10 0Z',
+)
+
 // Keep only supported values, including when reading an older ZIP.
 const typefaces = {
   system: '"Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans", sans-serif',
@@ -244,10 +249,13 @@ async function renderPoster(shows, layout, cancelled = () => false, style = post
   function brand(x, y, color, accent) {
     c.save()
     c.translate(x, y)
-    c.strokeStyle = accent
-    c.lineWidth = 4
-    c.lineCap = 'round'
-    c.stroke(new Path2D('M3 17l2-7m3 12L13 4m0 22L19 5m0 17 4-14m1 11 2-7'))
+    c.save()
+    c.translate(16, 15)
+    c.scale(0.32, 0.32)
+    c.transform(1, 0, Math.tan(-Math.PI / 12), 1, 0, 0)
+    c.fillStyle = accent
+    c.fill(liveMemoMark)
+    c.restore()
     text('LiveMemo', 39, 23, 25, 129, color, 'left', 'bold', typefaces.system, false)
     c.restore()
   }
